@@ -29,6 +29,7 @@ from icarus.core.types import (
     TradeAction,
 )
 from icarus.signal.engine import ScalpingSignalEngine
+from icarus.signal.precompute import WINDOW as PRECOMPUTE_WINDOW, IndicatorSeries
 
 logger = logging.getLogger(__name__)
 
@@ -75,17 +76,36 @@ class FuturesBacktestEngine:
 
     def run(
         self,
-        csv_path: Path,
+        csv_path: Optional[Path],
         symbol: str,
         initial_balance: float = 100.0,
         max_trades: Optional[int] = None,
+        candles: Optional[list[Candle]] = None,
+        start_index: Optional[int] = None,
     ) -> FuturesBacktestResult:
+        """Rejoue la stratégie sur une série de bougies.
+
+        Parameters
+        ----------
+        candles : list[Candle], optional
+            Bougies déjà chargées.  Évite de relire le CSV à chaque backtest —
+            indispensable au walk-forward, qui rejoue des milliers de fois la
+            même série.  Si fourni, ``csv_path`` est ignoré.
+        start_index : int, optional
+            Premier indice évalué.  Par défaut ``MIN_WARMUP_CANDLES``.  À partir
+            de ``PRECOMPUTE_WINDOW - 1`` (soit 199), les indicateurs sont
+            précalculés en bloc : c'est ~80x plus rapide, et exact — la fenêtre
+            de 200 bougies est alors pleine, donc identique à celle du live.
+        """
         t0 = time.time()
 
-        candles = self._load_csv(csv_path)
-        if len(candles) < MIN_WARMUP_CANDLES + 10:
+        if candles is None:
+            candles = self._load_csv(csv_path)
+        if start_index is None:
+            start_index = MIN_WARMUP_CANDLES
+        if len(candles) < start_index + 10:
             logger.error(
-                f"Not enough candles ({len(candles)}) — need minimum {MIN_WARMUP_CANDLES + 10}"
+                f"Not enough candles ({len(candles)}) — need minimum {start_index + 10}"
             )
             return FuturesBacktestResult(
                 symbol=symbol,
@@ -103,7 +123,12 @@ class FuturesBacktestEngine:
         total_liquidations = 0
         balance = initial_balance
 
-        for i in range(MIN_WARMUP_CANDLES, len(candles)):
+        # Chemin rapide : indicateurs précalculés sur toute la série.
+        series: Optional[IndicatorSeries] = None
+        if start_index >= PRECOMPUTE_WINDOW - 1:
+            series = self._precompute(candles)
+
+        for i in range(start_index, len(candles)):
             current_candle = candles[i]
             candle_ts = current_candle.timestamp
 
@@ -164,8 +189,15 @@ class FuturesBacktestEngine:
 
             # ── 4. Signal generation ──
             if active_trade is None and pending_entry is None:
-                snapshot = self._build_snapshot(candles, i, symbol)
-                signal = self._signal_engine.generate(snapshot)
+                if series is not None:
+                    signal = self._signal_engine.generate_from_indicators(
+                        series.suite_at(i),
+                        self._build_micro(current_candle),
+                        candle_ts,
+                    )
+                else:
+                    snapshot = self._build_snapshot(candles, i, symbol)
+                    signal = self._signal_engine.generate(snapshot)
 
                 if signal.action != TradeAction.WAIT:
                     total_signals += 1
@@ -271,14 +303,12 @@ class FuturesBacktestEngine:
         logger.debug(f"Loaded {len(candles)} candles from {csv_path.name}")
         return candles
 
-    def _build_snapshot(self, candles, current_idx: int, symbol: str) -> MarketSnapshot:
-        start = max(0, current_idx - 199)
-        window = tuple(candles[start:current_idx + 1])
-        current_candle = candles[current_idx]
-        mid = current_candle.close
-
+    @staticmethod
+    def _build_micro(candle: Candle) -> MicroStructure:
+        """Microstructure simulée autour du close — le carnet n'est pas historisé."""
+        mid = candle.close
         spread_amount = mid * SIMULATED_SPREAD
-        micro = MicroStructure(
+        return MicroStructure(
             bid_price=mid - spread_amount / 2,
             ask_price=mid + spread_amount / 2,
             bid_volume=1000.0,
@@ -286,13 +316,33 @@ class FuturesBacktestEngine:
             mid_price=mid,
             spread=SIMULATED_SPREAD,
             imbalance=SIMULATED_IMBALANCE,
-            last_update=current_candle.timestamp,
+            last_update=candle.timestamp,
         )
+
+    def _precompute(self, candles: list[Candle]) -> IndicatorSeries:
+        """Indicateurs de toute la série, en une passe vectorisée."""
+        n = len(candles)
+        arrays = {k: np.empty(n) for k in ("open", "high", "low", "close", "volume")}
+        for j, c in enumerate(candles):
+            arrays["open"][j] = c.open
+            arrays["high"][j] = c.high
+            arrays["low"][j] = c.low
+            arrays["close"][j] = c.close
+            arrays["volume"][j] = c.volume
+        return IndicatorSeries(
+            arrays["open"], arrays["high"], arrays["low"],
+            arrays["close"], arrays["volume"], self._config,
+        )
+
+    def _build_snapshot(self, candles, current_idx: int, symbol: str) -> MarketSnapshot:
+        start = max(0, current_idx - 199)
+        window = tuple(candles[start:current_idx + 1])
+        current_candle = candles[current_idx]
 
         return MarketSnapshot(
             symbol=symbol,
             candles=window,
-            micro=micro,
+            micro=self._build_micro(current_candle),
             timestamp=current_candle.timestamp,
         )
 

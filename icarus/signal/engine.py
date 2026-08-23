@@ -92,14 +92,44 @@ class ScalpingSignalEngine(SignalEngineInterface):
                 arrays, snapshot.micro
             )
 
+            # 3-4. Filtres puis scoring
+            return self.generate_from_indicators(
+                indicators, snapshot.micro, snapshot.timestamp
+            )
+
+        except Exception as e:
+            logger.exception(f"[SignalEngine] Erreur lors de la génération: {e}")
+            return TradingSignal(
+                action=TradeAction.WAIT,
+                direction=None,
+                score=0.0,
+                entry=0.0, sl=0.0, tp1=0.0, tp2=0.0,
+                tp1_fraction=self._config.tp1_fraction,
+                reason=f"Erreur interne: {e}",
+                timestamp=time.time(),
+            )
+
+    def generate_from_indicators(
+        self,
+        indicators: IndicatorSuite,
+        micro: MicroStructure,
+        timestamp: float,
+    ) -> TradingSignal:
+        """Filtres de sécurité puis scoring, à partir d'indicateurs déjà calculés.
+
+        Extrait de ``generate()`` pour que le backtest puisse fournir des
+        indicateurs précalculés (``icarus.signal.precompute``) sans dupliquer la
+        logique de décision : les deux chemins passent par ce même code.
+        """
+        try:
             # 3. Filtres de sécurité
             ok, reason = safety_filters_ok(
                 indicators,
-                snapshot.micro,
+                micro,
                 self._config.min_atr_percent,
                 self._config.max_atr_percent,
                 self._config.spread_max_percent,
-                timestamp=snapshot.timestamp,
+                timestamp=timestamp,
             )
 
             if not ok:
@@ -117,7 +147,7 @@ class ScalpingSignalEngine(SignalEngineInterface):
             # 4. Scoring et assemblage
             signal = build_signal(
                 indicators=indicators,
-                micro=snapshot.micro,
+                micro=micro,
                 base_threshold=self._config.threshold_base,
                 fixed_sl=self._config.fixed_sl_percent,
                 tp1=self._config.tp1_percent,

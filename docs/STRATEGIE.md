@@ -3,7 +3,7 @@
 Document de travail de la refonte v4. Il porte les décisions prises, les critères qui
 servent de juge, et le journal des mesures. Il est mis à jour à chaque phase.
 
-**Dernière mise à jour : 2026-08-23**
+**Dernière mise à jour : 2026-08-23 (Phase 1)**
 
 ---
 
@@ -124,9 +124,9 @@ Le slippage, lui, pèse peu (PF 1,22 → 1,15). Le problème est le fill, pas le
 - [x] **Phase 0 — Assainir la mesure**
   Données Futures (1 an, 6 paires), filtre horaire sur l'horodatage de bougie, WR par entrée,
   slippage et réalisme des fills, split longs/shorts.
-- [ ] **Phase 1 — Harnais de recherche**
-  Walk-forward glissant (optimiser 2 mois → tester le mois suivant → décaler), sur 6 paires ×
-  2 timeframes, avec les critères du §3 comme juge automatique. Remplace `run_optimizer_oos.py`.
+- [x] **Phase 1 — Harnais de recherche**
+  Walk-forward glissant (optimiser 2 mois → tester le mois suivant → décaler), avec les
+  critères du §3 comme juge automatique. Remplace `run_optimizer_oos.py`. Voir §6.
 - [ ] **Phase 2 — Chercher l'edge**
   Balayage large TP/SL (payoff 0,5 à 2,5). Tester chaque filtre au lieu de le supposer utile.
   Cible de fréquence : 5-15 entrées/jour.
@@ -140,7 +140,61 @@ sans risque de conception.
 
 ---
 
-## 6. Journal des mesures
+## 6. Le harnais de recherche (Phase 1)
+
+`run_walkforward.py`, adossé à `icarus/research/`. Il remplace `run_optimizer_oos.py`, dont le
+défaut n'était pas d'être faux mais d'être **unique** : un seul passage à l'aveugle, sur une
+seule période de marché, ne distingue pas un edge d'un trimestre favorable.
+
+```
+historique  ├─ train 60j ─┤─ test 30j ─┤
+                   ├─ train 60j ─┤─ test 30j ─┤
+                          ├─ train 60j ─┤─ test 30j ─┤
+```
+
+Sur chaque fenêtre : on score toute la grille sur le train, on retient la meilleure
+combinaison, on la rejoue **une seule fois** sur le test. Les fenêtres de test étant disjointes
+et chronologiques, leur concaténation est une **piste out-of-sample continue** — c'est elle, et
+non une moyenne de fenêtres, que le juge du §3 examine.
+
+### Trois choix qui décident de l'honnêteté du protocole
+
+**La sélection se fait à la statistique *t***, pas au rendement brut. `mean/std × √n` sur le PnL
+par entrée. Le rendement brut retiendrait la configuration qui a capté un mouvement isolé ; la
+statistique *t* récompense la régularité et pénalise mécaniquement les petits échantillons.
+
+**Une fenêtre sans aucune entrée ne compte pas comme perdante.** Elle n'est ni une réussite ni
+un échec ; la compter comme un échec mélangerait manque de fréquence et manque d'edge, qui sont
+deux problèmes distincts. Le manque de fréquence est déjà sanctionné par le critère
+d'échantillon.
+
+**Le capital ne compose pas d'une fenêtre à l'autre**, et le portefeuille agrégé rapporte le
+PnL de N symboles à un capital de N × 100 $. Sinon une fenêtre chanceuse gonflerait la taille
+des positions de toutes les suivantes, et l'agrégat présenterait un levier fictif.
+
+### Ce qui a rendu le harnais praticable
+
+Un backtest d'un an en 5m prenait **140 à 185 s** : les indicateurs étaient recalculés de zéro
+sur 200 bougies à chaque bougie. Un walk-forward, c'est des milliers de backtests — c'était
+hors de portée.
+
+`icarus/signal/precompute.py` calcule toute la série en une passe : **185 s → 2,3 s (×81)**.
+
+L'exactitude n'est pas négociable ici, parce que le live garde 200 bougies
+(`CandleBuffer(maxlen=200)`) : la sémantique partagée est une *fenêtre glissante de 200*, pas
+une mémoire infinie. Des indicateurs à mémoire infinie auraient été plus simples et **faux** —
+ils auraient rejoué le bug de Phase 0, un backtest qui ne mesure pas le live.
+
+La reproduction est exacte parce que les EMA amorcées en début de fenêtre (EMA trend, MACD,
+lissage de Wilder de l'ADX) sont des fonctions **linéaires** de la fenêtre : leur réponse
+impulsionnelle ne dépend que de la position, jamais du contenu. Elles se réduisent donc à des
+filtres à taps fixes, calculés une fois. Vérifié sur l'année complète de SOL 5m : **49 trades
+identiques champ par champ**, et `tests/test_precompute.py` verrouille l'équivalence des 20
+champs d'`IndicatorSuite`.
+
+---
+
+## 7. Journal des mesures
 
 | Date | Contexte | Entrées | WR/entrée | PF | Net |
 |---|---|---|---|---|---|
@@ -149,3 +203,41 @@ sans risque de conception.
 | 2026-08-23 | idem, + slippage et fills réalistes | 8 | 25,0 % | 0,61 | −0,71 % |
 
 ¹ mesuré par sortie et non par entrée — non comparable aux lignes suivantes.
+
+### Walk-forward, 2026-08-23 — le premier verdict du harnais
+
+Grille par défaut (72 combinaisons), 60j train / 30j test / pas 30j, 10 fenêtres par paire,
+levier 5. Chiffres **out-of-sample uniquement**.
+
+| Paire | Entrées | Entrées/j | WR/entrée | PF | Net | Fenêtres positives |
+|---|---|---|---|---|---|---|
+| SOL/USDT | 155 | 0,54 | 23,9 % | 0,48 | −16,66 % | 1/10 |
+| SUI/USDT | 95 | 0,32 | 32,6 % | 0,39 | −7,65 % | 0/10 |
+| BTC/USDT | 128 | 0,47 | 18,8 % | 0,42 | −17,31 % | 0/10 |
+| ETH/USDT | 128 | 0,44 | 21,9 % | 0,42 | −15,30 % | 1/10 |
+| HYPE/USDT | 174 | 0,59 | 23,0 % | 0,50 | −18,52 % | 0/10 |
+| DOGE/USDT | **0** | 0,00 | — | — | 0,00 % | 0/0 |
+| **Portefeuille** | **298** | **1,00** | **25,8 %** | **0,28** | **−12,57 %** | **2/50** |
+
+**Aucune paire ne passe un seul critère de rentabilité.** Le portefeuille échoue sur 5 des 6
+critères ; seul le drawdown passe, et uniquement parce que la stratégie trade trop peu pour
+perdre vite.
+
+Trois constats qui orientent la Phase 2 :
+
+**Ce n'est pas de l'overfitting, c'est une absence d'edge.** Le score de sélection — la
+statistique *t* du PnL par entrée sur la fenêtre d'*optimisation* — est **négatif sur 7 fenêtres
+sur 10** pour SOL. Autrement dit, aucune combinaison de la grille n'est rentable même sur les
+données qui servent à la choisir. Le harnais ne fait que retenir la moins mauvaise. Chercher un
+meilleur protocole de validation serait donc hors sujet : c'est la logique de signal qu'il faut
+remettre en cause.
+
+**DOGE ne déclenche jamais.** Zéro entrée sur un an en 5m, et 9 fenêtres sur 10 sans même
+10 entrées à l'optimisation. Les filtres (ATR, volume surge, ranging) sont calibrés sur une
+volatilité que cette paire n'a pas au timeframe testé.
+
+**La fréquence reste le premier obstacle.** 1,00 entrée/jour sur *six paires cumulées*, contre
+une cible de 5-15 par jour. Tant que la fréquence ne monte pas, le critère des 300 entrées reste
+hors d'atteinte et aucun résultat n'est interprétable.
+
+Détail complet : `icarus/research/walkforward_baseline.json`.

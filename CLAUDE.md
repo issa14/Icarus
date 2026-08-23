@@ -39,7 +39,11 @@ python run_backtest_futures.py --symbol SOL/USDT --days 30 --leverage 5 --timefr
 # Grid search simple
 python -m icarus.backtest.optimizer --futures [--leverage 3,5,10] [--csv ...]
 
-# Grid search In-Sample / Out-of-Sample avec flag anti-overfitting (le pipeline de référence)
+# Walk-forward glissant — LE pipeline de référence de la refonte v4
+python run_walkforward.py --symbols SOL/USDT,DOGE/USDT --workers 8
+python run_walkforward.py --grid wide --train-days 60 --test-days 30 --workers 8
+
+# Grid search In-Sample / Out-of-Sample (legacy — un seul passage à l'aveugle)
 python run_optimizer_oos.py --symbol SOL/USDT --days 60 --is-ratio 0.7 --top-n 5 --workers 8
 ```
 
@@ -102,8 +106,39 @@ logique de signal. Toute évolution du signal doit rester compatible avec ce che
 Sharpe / drawdown / profit factor ; `backtest/optimizer.py` fait le grid search.
 
 `run_optimizer_oos.py` découpe le CSV en In-Sample / Out-of-Sample, optimise sur l'IS, rejoue
-le top-N sur l'OOS et flagge l'overfitting (dégradation Sharpe > 20 %, Sharpe OOS ≤ 0,
-minimum 5 trades OOS).
+le top-N sur l'OOS et flagge l'overfitting. Il est **remplacé par `run_walkforward.py`** : un
+split unique ne mesure qu'un seul passage à l'aveugle, sur une seule période de marché.
+
+### Recherche (`icarus/research/`)
+
+`research/walkforward.py` est le pipeline de référence : optimiser sur `train_days`, tester sur
+les `test_days` suivants, décaler de `step_days`, recommencer. Les fenêtres de test sont
+disjointes et chronologiques, donc leur concaténation est une **piste out-of-sample continue**.
+La sélection sur le train se fait à la **statistique *t* du PnL par entrée** (`selection_score`),
+pas au rendement brut — le rendement brut retient la config qui a capté un coup isolé.
+
+`research/criteria.py` transcrit les critères d'acceptation de `docs/STRATEGIE.md` §3 en juge
+automatique. Ils sont **conjonctifs** : un seul en défaut rejette. Ne pas déplacer ces seuils
+sans que cela se voie dans un diff.
+
+`research/grids.py` porte les espaces de recherche (`DEFAULT_GRID`, `WIDE_GRID`). Le SL et le
+TP2 y sont exprimés en ratio de TP1, ce qui fait balayer le *payoff* directement.
+
+### Performance du backtest
+
+`signal/precompute.py::IndicatorSeries` calcule tous les indicateurs d'une série en une passe
+vectorisée : **~80x plus rapide** (une année de 5m passe de 185 s à 2,3 s), ce qui rend le
+walk-forward praticable.
+
+**Contrat critique** : le live garde 200 bougies (`CandleBuffer(maxlen=200)`) et le backtest
+slice 200 — la sémantique est donc une *fenêtre glissante de 200*, pas une mémoire infinie.
+`precompute.py` reproduit cette sémantique **exactement**, y compris pour les EMA amorcées en
+début de fenêtre (EMA trend, MACD, lissage de Wilder de l'ADX) : ces EMA étant des fonctions
+linéaires de la fenêtre, elles se réduisent à des filtres à taps fixes. Utiliser des indicateurs
+à mémoire infinie donnerait d'autres valeurs que le live et rejouerait le bug de Phase 0.
+
+`tests/test_precompute.py` verrouille cette équivalence champ par champ. **Si ce test casse, le
+backtest ne mesure plus la stratégie qui tourne en live** — c'est un blocage, pas un détail.
 
 ### Configuration
 

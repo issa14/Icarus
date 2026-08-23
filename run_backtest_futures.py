@@ -27,6 +27,7 @@ logger = logging.getLogger(__name__)
 
 from icarus.config.loader import load_config
 from icarus.backtest.futures_engine import FuturesBacktestEngine
+from icarus.signal.precompute import WINDOW as PRECOMPUTE_WINDOW
 
 
 def format_metrics(metrics: dict) -> str:
@@ -133,6 +134,15 @@ def main():
         "--config", type=str, default="config.yaml",
         help="Path to config.yaml (default: config.yaml)",
     )
+    parser.add_argument(
+        "--fast", action="store_true",
+        help=(
+            "Précalcule les indicateurs en bloc (~80x plus rapide). "
+            "L'évaluation démarre alors à la bougie 199 au lieu de 50, pour que "
+            "la fenêtre d'indicateurs soit pleine — comme en live. Les résultats "
+            "sont donc identiques hors des 149 premières bougies."
+        ),
+    )
     args = parser.parse_args()
 
     print("\n" + "=" * 80)
@@ -172,6 +182,7 @@ def main():
         csv_path=data_file,
         symbol=args.symbol,
         initial_balance=args.balance,
+        start_index=PRECOMPUTE_WINDOW - 1 if args.fast else None,
     )
 
     # Display results
