@@ -318,3 +318,171 @@ def engulfing_quality(
         quality = (ratio - 0.5) / (1.5 - 0.5)
 
     return {"direction": direction, "quality": quality}
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# 7. EMA TREND (filtre directionnel)
+# ═══════════════════════════════════════════════════════════════════════════
+
+def compute_ema_trend(
+    closes: np.ndarray,
+    fast_period: int = 9,
+    slow_period: int = 21,
+) -> int:
+    """Détecte la tendance via croisement EMA rapide vs EMA lente.
+
+    Utilise la dernière valeur de chaque EMA pour déterminer la direction.
+
+    Parameters
+    ----------
+    closes: np.ndarray
+        Série des prix de clôture (au moins ``slow_period`` éléments).
+    fast_period: int
+        Période de l'EMA rapide (défaut: 9).
+    slow_period: int
+        Période de l'EMA lente (défaut: 21).
+
+    Returns
+    -------
+    1  = tendance haussière (EMA fast > EMA slow)
+    -1 = tendance baissière (EMA fast < EMA slow)
+    0  = pas assez de données
+    """
+    if len(closes) < slow_period:
+        return 0
+
+    def _ema(data: np.ndarray, period: int) -> float:
+        """Calcule l'EMA sur toute la série et retourne la dernière valeur."""
+        alpha = 2.0 / (period + 1)
+        ema = float(data[0])
+        for i in range(1, len(data)):
+            ema = alpha * float(data[i]) + (1 - alpha) * ema
+        return ema
+
+    ema_fast = _ema(closes, fast_period)
+    ema_slow = _ema(closes, slow_period)
+
+    if ema_fast > ema_slow * 1.001:  # 0.1% de marge pour éviter le bruit
+        return 1
+    elif ema_fast < ema_slow * 0.999:
+        return -1
+    return 0
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# 8. ADX — Average Directional Index (filtre de tendance)
+# ═══════════════════════════════════════════════════════════════════════════
+
+def compute_adx(
+    highs: np.ndarray,
+    lows: np.ndarray,
+    closes: np.ndarray,
+    period: int = 14,
+) -> float:
+    """Calcule l'ADX sur la dernière valeur (vectorisé).
+
+    ADX > 25 = marché directionnel, ADX < 20 = range.
+
+    Returns
+    -------
+    ADX entre 0 et 100. Retourne 0.0 si pas assez de données.
+    """
+    n = len(highs)
+    if n < period * 2:
+        return 0.0
+
+    # True Range (vectorisé)
+    prev_closes = np.roll(closes, 1)
+    prev_closes[0] = closes[0]
+    tr = np.maximum(
+        highs - lows,
+        np.maximum(
+            np.abs(highs - prev_closes),
+            np.abs(lows - prev_closes),
+        ),
+    )
+
+    # +DM and -DM (vectorisé)
+    up_move = highs - np.roll(highs, 1)
+    up_move[0] = 0
+    down_move = np.roll(lows, 1) - lows
+    down_move[0] = 0
+
+    plus_dm = np.where((up_move > down_move) & (up_move > 0), up_move, 0.0)
+    minus_dm = np.where((down_move > up_move) & (down_move > 0), down_move, 0.0)
+
+    # Wilder's smoothing via EMA
+    alpha = 1.0 / period
+    def _wilder_smooth(arr: np.ndarray) -> float:
+        """Initialise avec la moyenne des `period` premières valeurs, puis EMA."""
+        init = float(np.mean(arr[1:period + 1]))  # skip first (it's 0)
+        smoothed = init
+        for i in range(period + 1, len(arr)):
+            smoothed = alpha * float(arr[i]) + (1.0 - alpha) * smoothed
+        return smoothed
+
+    atr_smooth = _wilder_smooth(tr)
+    plus_di_smooth = _wilder_smooth(plus_dm)
+    minus_di_smooth = _wilder_smooth(minus_dm)
+
+    plus_di = (plus_di_smooth / atr_smooth * 100) if atr_smooth > 0 else 0.0
+    minus_di = (minus_di_smooth / atr_smooth * 100) if atr_smooth > 0 else 0.0
+
+    denom = plus_di + minus_di
+    dx = abs(plus_di - minus_di) / denom * 100 if denom > 0 else 0.0
+
+    return float(min(100.0, dx))
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# 9. MACD — Moving Average Convergence Divergence
+# ═══════════════════════════════════════════════════════════════════════════
+
+def compute_macd(
+    closes: np.ndarray,
+    fast: int = 12,
+    slow: int = 26,
+    signal: int = 9,
+) -> dict:
+    """Calcule le MACD et son histogramme.
+
+    Returns
+    -------
+    dict with ``macd``, ``signal``, ``histogram``, ``direction`` (1/-1/0).
+    """
+    if len(closes) < slow + signal:
+        return {"macd": 0.0, "signal": 0.0, "histogram": 0.0, "direction": 0}
+
+    def _ema(arr: np.ndarray, period: int) -> np.ndarray:
+        alpha = 2.0 / (period + 1)
+        result = np.zeros_like(arr)
+        result[0] = arr[0]
+        for i in range(1, len(arr)):
+            result[i] = alpha * arr[i] + (1 - alpha) * result[i - 1]
+        return result
+
+    ema_fast = _ema(closes, fast)
+    ema_slow = _ema(closes, slow)
+    macd_line = ema_fast - ema_slow
+    signal_line = _ema(macd_line, signal)
+    histogram = macd_line[-1] - signal_line[-1]
+    prev_hist = macd_line[-2] - signal_line[-2] if len(macd_line) >= 2 else 0.0
+
+    # Direction: histogram crossing zero or changing direction
+    if histogram > 0 and prev_hist <= 0:
+        direction = 1  # bullish crossover
+    elif histogram < 0 and prev_hist >= 0:
+        direction = -1  # bearish crossover
+    elif histogram > prev_hist:
+        direction = 1  # gaining bullish momentum
+    elif histogram < prev_hist:
+        direction = -1  # gaining bearish momentum
+    else:
+        direction = 0
+
+    return {
+        "macd": float(macd_line[-1]),
+        "signal": float(signal_line[-1]),
+        "histogram": float(histogram),
+        "direction": direction,
+    }

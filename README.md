@@ -404,7 +404,6 @@ Icarus/
 ├── run_backtest.py               # Lancement backtest Legacy
 ├── run_backtest_futures.py       # Lancement backtest Futures
 ├── run_optimizer_oos.py          # Grid search paramètres
-├── validate_migration.py         # Script de validation migration (v3.0)
 │
 ├── tests/
 │   └── test_backtest_metrics.py  # Tests unitaires métriques backtest

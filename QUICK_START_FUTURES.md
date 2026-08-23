@@ -161,17 +161,13 @@ While bot is running, check logs:
 🔍 TESTING & VALIDATION
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-Run validation to confirm everything works:
+Run the test suite:
 
-  $ python validate_migration.py
+  $ python -m pytest tests/ -v
 
-Run unit tests:
+Run the linter:
 
-  $ python test_futures_factory.py
-
-Run integration tests:
-
-  $ python test_orchestrator_integration.py
+  $ ruff check icarus/ --ignore E501,E402
 
 
 📚 DETAILED DOCUMENTATION

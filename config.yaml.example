@@ -16,17 +16,18 @@ scalping:
   # ── Paires tradées ──
   symbols:
     - SOL/USDT
-    - VET/USDT
     - DOGE/USDT
+    - SUI/USDT
 
   # ── Boucle d'exécution ──
   execution_loop_seconds: 5
+  timeframe: 5m                    # 1m, 5m, 15m, 1h... (5m recommandé)
 
   # ── Paramètres des ordres ──
-  tp1_percent: 0.006              # 0.6%
-  tp2_percent: 0.010              # 1.0%
-  fixed_sl_percent: 0.004         # 0.4%
-  tp1_fraction: 0.6               # 60% au TP1
+  tp1_percent: 0.008              # 0.8% (conservateur, validé 90j)
+  tp2_percent: 0.013              # 1.3% (TP1 × 1.6)
+  fixed_sl_percent: 0.004         # 0.4% SL conservateur (anti-overfitting)
+  tp1_fraction: 0.7               # 70% au TP1
   trailing_callback: 0.003        # 0.3%
   trailing_activation: 0.5
   entry_timeout_seconds: 15
@@ -37,22 +38,23 @@ scalping:
   volume_surge_threshold: 1.8
 
   # ── Scoring ──
-  threshold_base: 65.0
+  threshold_base: 70.0            # Score minimum (optimisé 5m)
+  min_confluences: 2              # Nombre d'indicateurs alignés requis
 
   # ── Filtres de sécurité ──
   min_atr_percent: 0.0015
-  max_atr_percent: 0.010
+  max_atr_percent: 0.015          # Élargi pour 5m
   spread_max_percent: 0.0005
 
   # ── Gestion du risque ──
   risk_per_trade: 0.0025          # 0.25% du capital
   max_daily_loss_percent: 0.02    # 2% → circuit breaker
   max_positions: 1
-  kelly_fraction: 0.15
-  leverage: 1
+  kelly_fraction: 0.10            # Conservateur
+  leverage: 5                     # 5x (recommandé 5m)
   margin_mode: isolated
   hedge_mode: false
-  cooldown_seconds: 180
+  cooldown_seconds: 300           # 1 bougie 5m
 
   # ── Frais (Binance futures) ──
   fee_maker: 0.0002               # 0.02%

@@ -27,8 +27,10 @@ from __future__ import annotations
 import copy
 import csv
 import logging
+import os
 import sys
 import time
+from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 from typing import List, Optional
 
@@ -41,12 +43,13 @@ from icarus.config.models import ScalpingConfig
 logger = logging.getLogger(__name__)
 
 # ── Search space ────────────────────────────────────────────────────────
-THRESHOLD_RANGE = list(range(55, 85, 5))       # 55, 60, 65, 70, 75, 80
-TP1_RANGE = [0.003, 0.004, 0.005, 0.006, 0.008, 0.010]
-KELLY_RANGE = [0.10, 0.15, 0.20, 0.25, 0.30]
-LEVERAGE_RANGE = [1, 2, 3, 5, 10, 20]          # Futures only
-# Total Spot: 6 * 6 * 5 = 180 combos (~9 min)
-# Total Futures: 180 * 6 = 1080 combos (~54 min)
+THRESHOLD_RANGE = [60, 65, 70, 75]              # 4 values
+TP1_RANGE = [0.005, 0.006, 0.008, 0.010]       # 4 values
+FIXED_SL_RANGE = [0.003, 0.004, 0.005, 0.006]  # 4 values (SL indépendant du TP1)
+KELLY_RANGE = [0.10, 0.15, 0.20]                # 3 values
+LEVERAGE_RANGE = [1, 2, 3, 5]                   # 4 values
+MIN_CONFLUENCES_RANGE = [2, 3]                  # 2 values
+# Total max: 4*4*4*3*4*2 = 1536, minus invalid SL≥TP1 → ~1152 combos
 
 # ── Cache & output dirs ──────────────────────────────────────────────────
 CACHE_DIR = Path(__file__).resolve().parent.parent.parent / "icarus" / "cache"
@@ -194,71 +197,86 @@ def grid_search_futures(
     base_config: ScalpingConfig,
     leverage_range: Optional[List[int]] = None,
 ) -> List[dict]:
-    """Grid search for Futures mode: threshold_base, tp1, kelly_fraction, leverage."""
+    """Grid search for Futures mode: threshold_base, tp1, fixed_sl, kelly, leverage, min_confluences.
+
+    fixed_sl_percent is now INDEPENDENT from tp1 (no longer derived as tp1/1.5).
+    """
     if leverage_range is None:
         leverage_range = LEVERAGE_RANGE
 
     results: list[dict] = []
-    total = len(THRESHOLD_RANGE) * len(TP1_RANGE) * len(KELLY_RANGE) * len(leverage_range)
+    total = (
+        len(THRESHOLD_RANGE) * len(TP1_RANGE) * len(FIXED_SL_RANGE)
+        * len(KELLY_RANGE) * len(leverage_range) * len(MIN_CONFLUENCES_RANGE)
+    )
     count = 0
 
     logger.info(f"🔍 Futures Grid Search — {total} combinations on {symbol}")
-    logger.info(f"   CSV: {csv_path.name} | Leverage: {leverage_range}")
+    logger.info(f"   CSV: {csv_path.name} | Leverage: {leverage_range} | MinConfluences: {MIN_CONFLUENCES_RANGE}")
+    logger.info(f"   SL range: {FIXED_SL_RANGE} (independent from TP1)")
     t_start = time.time()
 
     for threshold in THRESHOLD_RANGE:
         for tp1 in TP1_RANGE:
-            for kelly in KELLY_RANGE:
-                for lev in leverage_range:
-                    count += 1
+            for fixed_sl in FIXED_SL_RANGE:
+                # Skip invalid combos: SL must be < TP1 and SL > 0
+                if fixed_sl >= tp1:
+                    count += len(KELLY_RANGE) * len(leverage_range) * len(MIN_CONFLUENCES_RANGE)
+                    continue
+                for kelly in KELLY_RANGE:
+                    for lev in leverage_range:
+                        for min_conf in MIN_CONFLUENCES_RANGE:
+                            count += 1
 
-                    config = copy.deepcopy(base_config)
-                    config.threshold_base = float(threshold)
-                    config.tp1_percent = tp1
-                    config.kelly_fraction = kelly
-                    config.leverage = lev
-                    config.fixed_sl_percent = round(tp1 / 1.5, 4)
+                            config = copy.deepcopy(base_config)
+                            config.threshold_base = float(threshold)
+                            config.tp1_percent = tp1
+                            config.fixed_sl_percent = fixed_sl
+                            config.kelly_fraction = kelly
+                            config.leverage = lev
+                            config.min_confluences = min_conf
 
-                    try:
-                        engine = FuturesBacktestEngine(config)
-                        result = engine.run(csv_path, symbol, initial_balance=100.0)
-                        metrics = result.metrics
-                        score = optimizer_score_futures(metrics)
+                        try:
+                            engine = FuturesBacktestEngine(config)
+                            result = engine.run(csv_path, symbol, initial_balance=100.0)
+                            metrics = result.metrics
+                            score = optimizer_score_futures(metrics)
 
-                        result_row = {
-                            "threshold_base": threshold,
-                            "tp1_percent": tp1,
-                            "fixed_sl_percent": config.fixed_sl_percent,
-                            "kelly_fraction": kelly,
-                            "leverage": lev,
-                            "score": score,
-                            "trades": metrics["total_trades"],
-                            "liquidations": metrics.get("total_liquidations", 0),
-                            "win_rate": metrics["win_rate"],
-                            "total_return_pct": metrics["total_return_pct"],
-                            "sharpe_ratio": metrics["sharpe_ratio"],
-                            "max_drawdown_pct": metrics["max_drawdown_pct"],
-                            "expectancy_usd": metrics["expectancy_usd"],
-                            "profit_factor": metrics["profit_factor"],
-                            "final_balance": metrics["final_balance"],
-                        }
-                        results.append(result_row)
+                            result_row = {
+                                "threshold_base": threshold,
+                                "tp1_percent": tp1,
+                                "fixed_sl_percent": config.fixed_sl_percent,
+                                "kelly_fraction": kelly,
+                                "leverage": lev,
+                                "min_confluences": min_conf,
+                                "score": score,
+                                "trades": metrics["total_trades"],
+                                "liquidations": metrics.get("total_liquidations", 0),
+                                "win_rate": metrics["win_rate"],
+                                "total_return_pct": metrics["total_return_pct"],
+                                "sharpe_ratio": metrics["sharpe_ratio"],
+                                "max_drawdown_pct": metrics["max_drawdown_pct"],
+                                "expectancy_usd": metrics["expectancy_usd"],
+                                "profit_factor": metrics["profit_factor"],
+                                "final_balance": metrics["final_balance"],
+                            }
+                            results.append(result_row)
 
-                        pct_done = count / total * 100
-                        elapsed = time.time() - t_start
-                        eta = (elapsed / count) * (total - count) if count > 0 else 0
+                            pct_done = count / total * 100
+                            elapsed = time.time() - t_start
+                            eta = (elapsed / count) * (total - count) if count > 0 else 0
 
-                        if count % 50 == 0 or count == 1:
-                            logger.info(
-                                f"   [{count:4d}/{total}] {pct_done:4.0f}% | "
-                                f"Th={threshold} TP1={tp1:.4f} Kelly={kelly:.2f} Lev={lev}x "
-                                f"→ Score={score:.1f} | ETA={eta:.0f}s"
+                            if count % 50 == 0 or count == 1:
+                                logger.info(
+                                    f"   [{count:4d}/{total}] {pct_done:4.0f}% | "
+                                    f"Th={threshold} TP1={tp1:.4f} SL={fixed_sl:.4f} Kelly={kelly:.2f} Lev={lev}x "
+                                    f"Conf={min_conf} → Score={score:.1f} | ETA={eta:.0f}s"
+                                )
+
+                        except Exception as e:
+                            logger.warning(
+                                f"   ⚠️  Failed Th={threshold} TP1={tp1} Lev={lev}x Conf={min_conf}: {e}"
                             )
-
-                    except Exception as e:
-                        logger.warning(
-                            f"   ⚠️  Failed Th={threshold} TP1={tp1} Lev={lev}x: {e}"
-                        )
 
     elapsed = time.time() - t_start
     logger.info(f"   ✅ Done in {elapsed:.0f}s ({count}/{total} runs)")
@@ -290,11 +308,12 @@ def save_results(results: List[dict], output_path: Path, *, is_futures: bool = F
     for i, r in enumerate(sorted_results[:5], 1):
         lev_str = f"  Lev={r.get('leverage', '?')}x" if is_futures else ""
         liq_str = f"  Liq={r.get('liquidations', '?')}" if is_futures else ""
+        conf_str = f"  Conf={r.get('min_confluences', '?')}" if is_futures and 'min_confluences' in r else ""
         print(
             f"  #{i}  Score={r['score']:>6.1f}  "
             f"Th={r['threshold_base']}  TP1={r['tp1_percent']:.4f}  "
             f"SL={r['fixed_sl_percent']:.4f}  Kelly={r['kelly_fraction']:.2f}"
-            f"{lev_str}  "
+            f"{lev_str}{conf_str}  "
             f"Return={r['total_return_pct']:>+5.1f}%  "
             f"Sharpe={r['sharpe_ratio']:.2f}  DD={r['max_drawdown_pct']:.1f}%  "
             f"Trades={r['trades']}{liq_str}"
@@ -313,6 +332,334 @@ def detect_csv() -> tuple[Optional[Path], Optional[str]]:
         if candidate.exists():
             return candidate, sym
     return None, None
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Parallel workers (top‑level so multiprocessing can pickle them)
+# ═══════════════════════════════════════════════════════════════════════════════
+
+
+def _run_single_futures_backtest(args: tuple) -> dict:
+    """Worker function for parallel futures grid search.
+
+    Parameters
+    ----------
+    args : tuple
+        (csv_path_str, symbol, threshold, tp1, fixed_sl, kelly, leverage, min_confluences, base_config_dict)
+
+    Returns
+    -------
+    dict — result row with score, metrics, and params.
+    """
+    (csv_path_str, symbol, threshold, tp1, fixed_sl, kelly, lev, min_conf, base_config_dict) = args
+
+    # Suppress noisy logs inside workers
+    for _name in ("icarus.signal.engine", "icarus.signal.indicators", "icarus.signal.scoring"):
+        logging.getLogger(_name).setLevel(logging.WARNING)
+
+    config = ScalpingConfig(**base_config_dict)
+    config.threshold_base = float(threshold)
+    config.tp1_percent = tp1
+    config.fixed_sl_percent = fixed_sl  # indépendant du TP1
+    config.kelly_fraction = kelly
+    config.leverage = lev
+    config.min_confluences = min_conf
+
+    try:
+        engine = FuturesBacktestEngine(config)
+        result = engine.run(Path(csv_path_str), symbol, initial_balance=100.0)
+        metrics = result.metrics
+        score = optimizer_score_futures(metrics)
+
+        return {
+            "threshold_base": threshold,
+            "tp1_percent": tp1,
+            "fixed_sl_percent": config.fixed_sl_percent,
+            "kelly_fraction": kelly,
+            "leverage": lev,
+            "min_confluences": min_conf,
+            "score": score,
+            "trades": metrics["total_trades"],
+            "liquidations": metrics.get("total_liquidations", 0),
+            "win_rate": metrics["win_rate"],
+            "total_return_pct": metrics["total_return_pct"],
+            "sharpe_ratio": metrics["sharpe_ratio"],
+            "max_drawdown_pct": metrics["max_drawdown_pct"],
+            "expectancy_usd": metrics["expectancy_usd"],
+            "profit_factor": metrics["profit_factor"],
+            "final_balance": metrics["final_balance"],
+        }
+    except Exception as e:
+        logger.warning(f"   ⚠️  Failed Th={threshold} TP1={tp1} SL={fixed_sl} Lev={lev}x Conf={min_conf}: {e}")
+        return {
+            "threshold_base": threshold,
+            "tp1_percent": tp1,
+            "fixed_sl_percent": fixed_sl,
+            "kelly_fraction": kelly,
+            "leverage": lev,
+            "min_confluences": min_conf,
+            "score": float("-inf"),
+            "trades": 0,
+            "liquidations": 0,
+            "win_rate": 0.0,
+            "total_return_pct": 0.0,
+            "sharpe_ratio": 0.0,
+            "max_drawdown_pct": 0.0,
+            "expectancy_usd": 0.0,
+            "profit_factor": 0.0,
+            "final_balance": 0.0,
+        }
+
+
+def _run_single_oos_backtest(args: tuple) -> dict:
+    """Worker function for parallel OOS validation.
+
+    Parameters
+    ----------
+    args : tuple
+        (csv_path_str, symbol, params_dict, base_config_dict)
+
+    Returns
+    -------
+    dict — enriched with ``score_oos``, ``sharpe_oos``, etc.
+    """
+    (csv_path_str, symbol, params, base_config_dict) = args
+
+    for _name in ("icarus.signal.engine", "icarus.signal.indicators", "icarus.signal.scoring"):
+        logging.getLogger(_name).setLevel(logging.WARNING)
+
+    config = ScalpingConfig(**base_config_dict)
+    config.threshold_base = float(params["threshold_base"])
+    config.tp1_percent = float(params["tp1_percent"])
+    config.fixed_sl_percent = float(params["fixed_sl_percent"])
+    config.kelly_fraction = float(params["kelly_fraction"])
+    config.leverage = int(params.get("leverage", 1))
+    config.min_confluences = int(params.get("min_confluences", 2))
+
+    try:
+        engine = FuturesBacktestEngine(config)
+        result = engine.run(Path(csv_path_str), symbol, initial_balance=100.0)
+        metrics = result.metrics
+        score_oos = optimizer_score_futures(metrics)
+
+        return {
+            **params,
+            "score_oos": score_oos,
+            "sharpe_oos": metrics.get("sharpe_ratio", 0.0),
+            "return_oos_pct": metrics.get("total_return_pct", 0.0),
+            "dd_oos_pct": metrics.get("max_drawdown_pct", 0.0),
+            "trades_oos": metrics.get("total_trades", 0),
+            "win_rate_oos": metrics.get("win_rate", 0.0),
+            "profit_factor_oos": metrics.get("profit_factor", 0.0),
+            "liquidations_oos": metrics.get("total_liquidations", 0),
+        }
+    except Exception as e:
+        logger.warning(f"   ⚠️  OOS run failed: {e}")
+        return {
+            **params,
+            "score_oos": float("-inf"),
+            "sharpe_oos": 0.0,
+            "return_oos_pct": 0.0,
+            "dd_oos_pct": 0.0,
+            "trades_oos": 0,
+            "win_rate_oos": 0.0,
+            "profit_factor_oos": 0.0,
+            "liquidations_oos": 0,
+        }
+
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# Parallel grid search (public API)
+# ═══════════════════════════════════════════════════════════════════════════════
+
+
+def grid_search_futures_parallel(
+    csv_path: Path,
+    symbol: str,
+    base_config: ScalpingConfig,
+    leverage_range: Optional[List[int]] = None,
+    max_workers: Optional[int] = None,
+) -> List[dict]:
+    """Grid search for Futures mode — parallelized across all combinations.
+
+    Each combination runs in its own process via ``ProcessPoolExecutor``.
+
+    Parameters
+    ----------
+    csv_path : Path
+        Path to the CSV data file.
+    symbol : str
+        Trading pair (e.g. "SOL/USDT").
+    base_config : ScalpingConfig
+        Base configuration (defaults are overridden per combination).
+    leverage_range : list[int] | None
+        Leverage values to sweep.  Defaults to [1, 2, 3, 5, 10, 20].
+    max_workers : int | None
+        Number of parallel workers.  Defaults to ``os.cpu_count()``.
+
+    Returns
+    -------
+    list[dict] — one result row per combination, unsorted.
+    """
+    if leverage_range is None:
+        leverage_range = LEVERAGE_RANGE
+    if max_workers is None:
+        max_workers = os.cpu_count() or 4
+
+    total = (
+        len(THRESHOLD_RANGE) * len(TP1_RANGE) * len(FIXED_SL_RANGE)
+        * len(KELLY_RANGE) * len(leverage_range) * len(MIN_CONFLUENCES_RANGE)
+    )
+
+    logger.info(f"🔍 Futures Grid Search (parallel) — {total} combinations on {symbol}")
+    logger.info(f"   CSV: {csv_path.name} | Leverage: {leverage_range} | MinConfluences: {MIN_CONFLUENCES_RANGE} | Workers: {max_workers}")
+    logger.info(f"   SL range: {FIXED_SL_RANGE} (independent from TP1)")
+    t_start = time.time()
+
+    # Serialize config once
+    base_config_dict = _config_to_dict(base_config)
+    csv_path_str = str(csv_path.resolve())
+
+    # Build all combinations (skip invalid SL >= TP1)
+    combinations = []
+    for th in THRESHOLD_RANGE:
+        for tp1 in TP1_RANGE:
+            for fixed_sl in FIXED_SL_RANGE:
+                if fixed_sl >= tp1:
+                    continue  # SL must be tighter than TP1
+                for kelly in KELLY_RANGE:
+                    for lev in leverage_range:
+                        for min_conf in MIN_CONFLUENCES_RANGE:
+                            combinations.append(
+                                (csv_path_str, symbol, th, tp1, fixed_sl, kelly, lev, min_conf, base_config_dict)
+                            )
+
+    total = len(combinations)
+    logger.info(f"   Valid combinations: {total}")
+
+    results: list[dict] = []
+    failed = 0
+
+    with ProcessPoolExecutor(max_workers=max_workers) as executor:
+        futures = {executor.submit(_run_single_futures_backtest, c): c for c in combinations}
+        done_count = 0
+
+        for future in as_completed(futures):
+            done_count += 1
+            try:
+                row = future.result()
+                results.append(row)
+            except Exception as e:
+                logger.warning(f"   ⚠️  Worker crashed: {e}")
+                failed += 1
+
+            # Log progress periodically
+            if done_count % 50 == 0 or done_count == 1:
+                pct_done = done_count / total * 100
+                elapsed = time.time() - t_start
+                eta = (elapsed / done_count) * (total - done_count) if done_count > 0 else 0
+                logger.info(
+                    f"   [{done_count:4d}/{total}] {pct_done:4.0f}% | "
+                    f"ETA={eta:.0f}s | {failed} errors"
+                )
+
+    elapsed = time.time() - t_start
+    logger.info(f"   ✅ Done in {elapsed:.0f}s ({done_count}/{total} runs, {failed} failures)")
+
+    return results
+
+
+def run_oos_validation_parallel(
+    top_params: List[dict],
+    oos_csv: Path,
+    symbol: str,
+    base_config: "ScalpingConfig",
+    max_workers: Optional[int] = None,
+) -> List[dict]:
+    """Re-run each top-N parameter set on the OOS CSV — parallelized.
+
+    Parameters
+    ----------
+    top_params : list[dict]
+        Results from grid search, sorted best-first.
+    oos_csv : Path
+        Path to the OOS-only CSV.
+    symbol : str
+        Trading pair name.
+    base_config : ScalpingConfig
+        Base configuration (defaults overridden by each param set).
+    max_workers : int | None
+        Number of parallel workers.  Defaults to ``os.cpu_count()``.
+
+    Returns
+    -------
+    list[dict] — enriched with ``score_oos``, ``sharpe_oos``, etc.
+    """
+    if max_workers is None:
+        max_workers = os.cpu_count() or 4
+
+    n = len(top_params)
+    base_config_dict = _config_to_dict(base_config)
+    csv_path_str = str(oos_csv.resolve())
+
+    logger.info(f"🔍 OOS Validation (parallel) — {n} combinations | Workers: {max_workers}")
+
+    combinations = [
+        (csv_path_str, symbol, params, base_config_dict)
+        for params in top_params
+    ]
+
+    results: list[dict] = []
+
+    with ProcessPoolExecutor(max_workers=max_workers) as executor:
+        futures = {executor.submit(_run_single_oos_backtest, c): c for c in combinations}
+        done_count = 0
+
+        for future in as_completed(futures):
+            done_count += 1
+            try:
+                row = future.result()
+                results.append(row)
+            except Exception as e:
+                logger.warning(f"   ⚠️  OOS worker crashed: {e}")
+
+            if done_count % 5 == 0 or done_count == 1:
+                logger.info(f"   [{done_count:2d}/{n}] OOS runs completed")
+
+    return results
+
+
+def _config_to_dict(config: ScalpingConfig) -> dict:
+    """Serialize a ScalpingConfig to a plain dict for multiprocessing pickling."""
+    return {
+        "symbols": config.symbols,
+        "execution_loop_seconds": config.execution_loop_seconds,
+        "tp1_percent": config.tp1_percent,
+        "tp2_percent": config.tp2_percent,
+        "fixed_sl_percent": config.fixed_sl_percent,
+        "tp1_fraction": config.tp1_fraction,
+        "trailing_callback": config.trailing_callback,
+        "trailing_activation": config.trailing_activation,
+        "entry_timeout_seconds": config.entry_timeout_seconds,
+        "rsi_oversold": config.rsi_oversold,
+        "rsi_overbought": config.rsi_overbought,
+        "volume_surge_threshold": config.volume_surge_threshold,
+        "threshold_base": config.threshold_base,
+        "min_atr_percent": config.min_atr_percent,
+        "max_atr_percent": config.max_atr_percent,
+        "spread_max_percent": config.spread_max_percent,
+        "risk_per_trade": config.risk_per_trade,
+        "max_daily_loss_percent": config.max_daily_loss_percent,
+        "max_positions": config.max_positions,
+        "kelly_fraction": config.kelly_fraction,
+        "cooldown_seconds": config.cooldown_seconds,
+        "fee_maker": config.fee_maker,
+        "fee_taker": config.fee_taker,
+        "leverage": config.leverage,
+        "margin_mode": config.margin_mode,
+        "hedge_mode": config.hedge_mode,
+        "min_confluences": config.min_confluences,
+    }
 
 
 def main():

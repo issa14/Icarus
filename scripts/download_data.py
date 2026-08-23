@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""scripts/download_data.py — Télécharge les données OHLCV 1m depuis Binance (public).
+"""scripts/download_data.py — Télécharge les données OHLCV depuis Binance Futures (public).
 
 Usage:
     python scripts/download_data.py              # SOL/USDT, HYPE/USDT, DOGE/USDT — 30 jours
@@ -68,16 +68,24 @@ def main():
         default=str(CACHE_DIR),
         help=f"Répertoire de cache (défaut: {CACHE_DIR})",
     )
+    parser.add_argument(
+        "--timeframe",
+        type=str,
+        default=TIMEFRAME,
+        help=f"Timeframe OHLCV: 1m, 5m, 15m, 1h... (défaut: {TIMEFRAME})",
+    )
     args = parser.parse_args()
 
     symbols: List[str] = [s.strip() for s in args.symbols.split(",") if s.strip()]
     days: int = args.days
     cache_dir: Path = Path(args.cache_dir)
+    timeframe: str = args.timeframe
 
     cache_dir.mkdir(parents=True, exist_ok=True)
 
     logger.info(f"📦 Cache : {cache_dir}")
     logger.info(f"📅 Période : {days} jours")
+    logger.info(f"⏱️  Timeframe : {timeframe}")
     logger.info(f"🪙 Symboles : {symbols}")
 
     try:
@@ -88,12 +96,18 @@ def main():
         )
         sys.exit(1)
 
-    exchange = ccxt.binance({"enableRateLimit": True})
+    # defaultType=future : le bot trade des perpétuels USDS-M.  Le marché spot
+    # a des prix voisins mais un volume ~10x inférieur, or le volume surge est
+    # un critère de scoring — calibrer sur le spot ne transfère pas au live.
+    exchange = ccxt.binance({
+        "enableRateLimit": True,
+        "options": {"defaultType": "future"},
+    })
 
     for symbol in symbols:
         try:
             download_symbol(
-                exchange, symbol, days, cache_dir
+                exchange, symbol, days, cache_dir, timeframe
             )
         except Exception as e:
             logger.error(f"❌ Échec pour {symbol}: {e}")
@@ -102,11 +116,11 @@ def main():
 
 
 def download_symbol(
-    exchange, symbol: str, days: int, cache_dir: Path
+    exchange, symbol: str, days: int, cache_dir: Path, timeframe: str = "1m"
 ) -> None:
     """Télécharge tout l'historique pour un symbole, par chunk d'1 heure."""
     safe_name = symbol.replace("/", "_")
-    filename = cache_dir / f"{safe_name}_{TIMEFRAME}_{days}d.csv"
+    filename = cache_dir / f"{safe_name}_{timeframe}_{days}d.csv"
 
     end_time = datetime.now(timezone.utc)
     # Aligner sur la minute pleine
@@ -126,7 +140,7 @@ def download_symbol(
 
     # Vérifier que le symbole existe sur Binance
     try:
-        exchange.fetch_ohlcv(symbol, timeframe=TIMEFRAME, limit=1)
+        exchange.fetch_ohlcv(symbol, timeframe=timeframe, limit=1)
     except Exception:
         logger.error(f"   ❌ {symbol} n'existe pas sur Binance — ignoré")
         return
@@ -136,7 +150,7 @@ def download_symbol(
         try:
             ohlcv = exchange.fetch_ohlcv(
                 symbol,
-                timeframe=TIMEFRAME,
+                timeframe=timeframe,
                 since=current_since,
                 limit=1000,  # Binance max = 1000
             )

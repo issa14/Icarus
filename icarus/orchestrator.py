@@ -132,6 +132,7 @@ class Orchestrator:
                 stale_timeout=self._raw_config.health.stale_data_critical,
                 futures=True,
                 sandbox=self._exchange_cfg.sandbox,
+                timeframe=getattr(self._cfg, 'timeframe', '5m'),
             )
             self._data_providers[sym] = provider
             logger.info(f"    ✅ DataProvider: {sym}")
@@ -158,10 +159,20 @@ class Orchestrator:
         )
 
         # Dashboard
+        tf = getattr(self._cfg, 'timeframe', '5m')
         self._dashboard = Dashboard(
             symbol=symbols[0],
             refresh_interval=2.0,
+            timeframe=tf,
         )
+        self._dashboard.set_config_info({
+            "tp1": self._cfg.tp1_percent * 100,
+            "tp2": self._cfg.tp2_percent * 100,
+            "sl": self._cfg.fixed_sl_percent * 100,
+            "lev": self._cfg.leverage,
+            "th": self._cfg.threshold_base,
+            "kelly": self._cfg.kelly_fraction,
+        })
 
         # Telegram
         self._telegram = TelegramBot(config=self._telegram_cfg)
@@ -184,13 +195,17 @@ class Orchestrator:
         # 2. Démarrage de tous les DataStreams (avec stagger pour éviter
         #    d'ouvrir 6 connexions WebSocket simultanées vers le même host
         #    demo, ce qui provoque des timeouts d'ouverture de handshake).
+        #    On précharge d'abord l'historique REST pour ne pas attendre
+        #    50 bougies (4h en 5m).
         for sym, provider in self._data_providers.items():
+            await provider.preload_history()
             await provider.start()
             await asyncio.sleep(0.5)  # stagger de 500ms entre chaque symbole
         logger.info("🚀 Tous les flux de données sont démarrés.")
 
         # 3. Attente des premières données sur au moins une paire
-        logger.info(f"⏳ Attente des premières données (50+ bougies 1m)...")
+        tf = getattr(self._cfg, 'timeframe', '5m')
+        logger.info(f"⏳ Attente des premières données (50+ bougies {tf})...")
         await self._wait_for_data()
 
         logger.info("✅ Données suffisantes. Lancement de la boucle principale.")
@@ -513,11 +528,8 @@ class Orchestrator:
             last_trade=self._last_trade,
             health_statuses=self._last_health_statuses if self._last_health_statuses else None,
             cooldown_remaining=cooldown,
+            scores_summary=scores_summary,
         )
-
-        # Afficher en plus les scores
-        if scores_summary:
-            print(f"\033[38;5;240m  📊 Scores: {scores_summary}\033[0m")
 
     # ═════════════════════════════════════════════════════════════════════
     # Wait for data
@@ -544,9 +556,10 @@ class Orchestrator:
             return
 
         symbols_str = ", ".join(self._cfg.symbols)
+        tf = getattr(self._cfg, 'timeframe', '5m')
         summary = (
             f"📋 <b>Configuration</b>\n"
-            f"Paires: {symbols_str}\n"
+            f"Paires: {symbols_str} | TF: {tf}\n"
             f"TP1: {self._cfg.tp1_percent*100:.1f}% | TP2: {self._cfg.tp2_percent*100:.1f}%\n"
             f"SL: {self._cfg.fixed_sl_percent*100:.1f}% | Cooldown: {self._cfg.cooldown_seconds}s\n"
             f"Risque/trade: {self._cfg.risk_per_trade*100:.1f}% | Kelly: {self._cfg.kelly_fraction*100:.0f}%\n"

@@ -63,6 +63,10 @@ class ScalpingConfig(BaseModel):
         ge=1, le=60,
         description="Intervalle entre deux itérations de la boucle principale (secondes)",
     )
+    timeframe: str = Field(
+        default="5m",
+        description="Timeframe des bougies: 1m, 5m, 15m, 1h...",
+    )
 
     # ── Paramètres des ordres ──
     tp1_percent: float = Field(
@@ -137,6 +141,10 @@ class ScalpingConfig(BaseModel):
         default=0.02, ge=0.005, le=0.10,
         description="Perte quotidienne max avant circuit breaker",
     )
+    min_confluences: int = Field(
+        default=3, ge=1, le=5,
+        description="Nombre minimum d'indicateurs alignés pour déclencher un signal (1-5). Plus c'est haut, plus les signaux sont fiables mais rares.",
+    )
     max_positions: int = Field(
         default=2, ge=1, le=5,
         description="Nombre maximum de positions simultanées",
@@ -172,6 +180,23 @@ class ScalpingConfig(BaseModel):
     fee_taker: float = Field(
         default=0.0004, ge=0.0, le=0.01,
         description="Frais taker (sortie market) — décimal",
+    )
+
+    # ── Réalisme de simulation (backtest uniquement) ──
+    slippage_percent: float = Field(
+        default=0.0002, ge=0.0, le=0.01,
+        description=(
+            "Glissement appliqué à toute sortie market (SL/TP2/liquidation), "
+            "toujours en défaveur du trade. 0.0002 = 0,02%."
+        ),
+    )
+    entry_fill_penetration: float = Field(
+        default=0.0002, ge=0.0, le=0.01,
+        description=(
+            "Pénétration du prix au-delà de la limite exigée pour considérer un "
+            "ordre limit rempli. Modélise la position dans la file d'attente : "
+            "toucher le prix ne suffit pas à être exécuté. 0.0002 = 0,02%."
+        ),
     )
 
     # ── Validateurs ──

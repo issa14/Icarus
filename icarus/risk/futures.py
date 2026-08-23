@@ -106,6 +106,8 @@ class FuturesRiskController(RiskEngineInterface):
         if self._day_start_balance is None:
             self._day_start_balance = current_balance
             self._daily_pnl = 0.0
+            self._stats.starting_balance = current_balance
+            self._stats.current_equity = current_balance
             self._save_daily_pnl()
             logger.info(f"[FuturesRiskController] Capital initial du jour: {current_balance:.2f} $")
             return False, ""

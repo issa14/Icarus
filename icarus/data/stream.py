@@ -57,14 +57,16 @@ class BinanceDataProvider(DataProvider):
         stale_timeout: float = 30.0,
         futures: bool = True,
         sandbox: bool = False,
+        timeframe: str = "5m",
     ):
         self._symbol_raw = symbol
         self._symbol_ws = symbol.replace("/", "").lower()
         self._futures = futures
         self._sandbox = sandbox
+        self._timeframe = timeframe
 
         # URLs WebSocket Binance — construites dynamiquement selon le marché
-        self._kline_url = self._build_ws_url(f"{self._symbol_ws}@kline_1m")
+        self._kline_url = self._build_ws_url(f"{self._symbol_ws}@kline_{timeframe}")
         self._depth_url = self._build_ws_url(f"{self._symbol_ws}@depth10@100ms")
 
         logger.debug(f"[BinanceDataProvider] Kline URL: {self._kline_url}")
@@ -128,6 +130,47 @@ class BinanceDataProvider(DataProvider):
     # ═════════════════════════════════════════════════════════════════════
     # Implémentation de DataProvider
     # ═════════════════════════════════════════════════════════════════════
+
+    async def preload_history(self) -> None:
+        """Pré-remplit le buffer avec les N dernières bougies via l'API REST.
+
+        Évite d'attendre 50 bougies (4h en 5m) avant le premier trade.
+        """
+        import ccxt
+        exchange = ccxt.binance({"enableRateLimit": True})
+        if self._sandbox:
+            exchange.set_sandbox_mode(True)
+
+        symbol_ccxt = self._symbol_raw  # ex: "SOL/USDT"
+        try:
+            ohlcv = exchange.fetch_ohlcv(
+                symbol_ccxt,
+                timeframe=self._timeframe,
+                limit=60,
+            )
+            logger.info(
+                f"[BinanceDataProvider] {symbol_ccxt}: {len(ohlcv)} bougies "
+                f"{self._timeframe} préchargées depuis l'API REST"
+            )
+        except Exception as e:
+            logger.warning(
+                f"[BinanceDataProvider] Échec préchargement REST pour "
+                f"{symbol_ccxt}: {e} — on attendra les WebSockets"
+            )
+            return
+
+        for row in ohlcv:
+            ts, o, h, l, c, v = row
+            candle = Candle(
+                timestamp_ms=ts,
+                open=float(o),
+                high=float(h),
+                low=float(l),
+                close=float(c),
+                volume=float(v),
+                is_closed=True,
+            )
+            await self.buffer.upsert(candle)
 
     async def start(self) -> None:
         """Démarre les deux flux WebSocket en arrière-plan."""

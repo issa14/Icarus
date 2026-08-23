@@ -36,6 +36,11 @@ SIMULATED_SPREAD = 0.0002
 SIMULATED_IMBALANCE = 0.5
 MIN_WARMUP_CANDLES = 50
 
+# Sorties déclenchées au marché : le prix obtenu est toujours moins bon que le
+# prix théorique.  Les entrées limit ne subissent pas de slippage (le prix est
+# garanti), leur réalisme est traité par entry_fill_penetration.
+_SLIPPED_EXITS = {"SL", "TP1", "TP2", "LIQUIDATION", "END_OF_DATA"}
+
 
 @dataclass
 class FuturesBacktestResult:
@@ -94,6 +99,7 @@ class FuturesBacktestEngine:
         cooldown_until: float = 0.0
         total_signals = 0
         skipped_signals = 0
+        next_entry_id = 0
         total_liquidations = 0
         balance = initial_balance
 
@@ -146,6 +152,7 @@ class FuturesBacktestEngine:
                         margin_used=pending_entry["margin_used"],
                         liquidation_price=pending_entry["liquidation_price"],
                         leverage=self._leverage,
+                        entry_id=pending_entry["entry_id"],
                     )
                     pending_entry = None
                 elif candle_ts - pending_entry["created_at"] > self._config.entry_timeout_seconds:
@@ -190,13 +197,17 @@ class FuturesBacktestEngine:
 
                     liquidation_price = self._estimate_liquidation(entry_price, sl_price, self._leverage)
 
+                    # Skip only if liquidation is unrealistically close to SL
+                    # (leverage > 1 and liq within 1.5x SL distance)
                     sl_distance = abs(entry_price - sl_price)
                     liq_distance = abs(entry_price - liquidation_price)
-                    if liq_distance > 0 and sl_distance * 1.5 >= liq_distance:
+                    if liquidation_price > 0 and liq_distance > 0 and sl_distance * 1.5 >= liq_distance:
                         skipped_signals += 1
                         continue
 
+                    next_entry_id += 1
                     pending_entry = {
+                        "entry_id": next_entry_id,
                         "direction": signal.direction,
                         "entry_price": entry_price,
                         "sl": sl_price,
@@ -290,12 +301,20 @@ class FuturesBacktestEngine:
     # ═════════════════════════════════════════════════════════════════════
 
     def _estimate_liquidation(self, entry: float, sl: float, leverage: int) -> float:
+        """Estimate liquidation price for isolated margin.
+
+        At 1x leverage, isolated margin cannot be liquidated (bankruptcy
+        price is $0), so we return 0.0 to signal "no liquidation possible".
+        For higher leverage, liquidation ≈ entry * (1 - 0.98 / leverage).
+
+        The skip guard in run() already handles liq_price == 0.0.
+        """
         if leverage <= 1:
-            return sl
+            return 0.0  # 1x isolated cannot be liquidated
         if entry > sl:
-            return entry - (entry / leverage) * 0.98
+            return entry * (1.0 - 0.98 / leverage)
         else:
-            return entry + (entry / leverage) * 0.98
+            return entry * (1.0 + 0.98 / leverage)
 
     # ═════════════════════════════════════════════════════════════════════
     # Trade monitoring
@@ -306,6 +325,19 @@ class FuturesBacktestEngine:
         if liq == 0.0:
             return False
         return candle.low <= liq <= candle.high
+
+    def _apply_slippage(self, price: float, direction: Direction) -> float:
+        """Dégrade un prix de sortie market, toujours en défaveur du trade.
+
+        On sort d'un LONG en vendant → on obtient moins ; on sort d'un SHORT en
+        rachetant → on paie plus.
+        """
+        slip = self._config.slippage_percent
+        if slip <= 0:
+            return price
+        if direction == Direction.LONG:
+            return price * (1 - slip)
+        return price * (1 + slip)
 
     def _check_exit(self, trade: _ActiveFuturesTrade, candle: Candle) -> Optional[dict]:
         high = candle.high
@@ -350,8 +382,20 @@ class FuturesBacktestEngine:
         return None
 
     def _check_entry_fill(self, pending: dict, candle: Candle) -> bool:
+        """Un ordre limit n'est rempli que si le prix *traverse* la limite.
+
+        Toucher exactement le prix ne suffit pas : sur un carnet réel on est en
+        queue derrière les ordres déjà placés au même niveau.  On exige donc que
+        le marché pénètre la limite de ``entry_fill_penetration``.
+        """
         entry = pending["entry_price"]
-        return candle.low <= entry <= candle.high
+        pen = self._config.entry_fill_penetration
+
+        if pending["direction"] == Direction.LONG:
+            # Achat sous le marché : il faut que le prix descende sous la limite
+            return candle.low <= entry * (1 - pen)
+        # Vente au-dessus du marché : il faut que le prix monte au-dessus
+        return candle.high >= entry * (1 + pen)
 
     # ═════════════════════════════════════════════════════════════════════
     # Trade finalization
@@ -361,7 +405,7 @@ class FuturesBacktestEngine:
         self, trade: _ActiveFuturesTrade, exit_info: dict, candle: Candle
     ) -> float:
         """Close a fraction at TP1 and return the PnL. Trade remains active."""
-        exit_price = exit_info["price"]
+        exit_price = self._apply_slippage(exit_info["price"], trade.direction)
         fill_fraction = exit_info.get("fill_fraction", trade.tp1_fraction)
 
         amount_closed = trade.entry_amount * fill_fraction
@@ -372,6 +416,7 @@ class FuturesBacktestEngine:
         else:
             gross_pnl = (trade.entry_price - exit_price) * amount_closed
 
+        # Entry: maker (limit), Exit: taker (market — TP/SL triggered)
         fee = value_closed * self._config.fee_maker + amount_closed * exit_price * self._config.fee_taker
         pnl = gross_pnl - fee
 
@@ -392,11 +437,12 @@ class FuturesBacktestEngine:
         value_closed = amount_closed * trade.entry_price
 
         return {
+            "entry_id": trade.entry_id,
             "entry_time": trade.entry_time,
             "exit_time": candle.timestamp,
             "direction": trade.direction.value,
             "entry_price": trade.entry_price,
-            "exit_price": exit_info["price"],
+            "exit_price": self._apply_slippage(exit_info["price"], trade.direction),
             "amount": amount_closed,
             "pnl_usd": round(pnl, 6),
             "pnl_percent": round(pnl / value_closed * 100.0, 4),
@@ -411,7 +457,7 @@ class FuturesBacktestEngine:
         self, trade: _ActiveFuturesTrade, exit_info: dict, candle: Candle
     ) -> dict:
         """Full close: SL, TP2, or last TP1 fraction."""
-        exit_price = exit_info["price"]
+        exit_price = self._apply_slippage(exit_info["price"], trade.direction)
         exit_reason = exit_info["reason"]
         fill_fraction = exit_info.get("fill_fraction", 1.0)
 
@@ -427,6 +473,7 @@ class FuturesBacktestEngine:
         pnl = gross_pnl - fee
 
         return {
+            "entry_id": trade.entry_id,
             "entry_time": trade.entry_time,
             "exit_time": candle.timestamp,
             "direction": trade.direction.value,
@@ -445,7 +492,7 @@ class FuturesBacktestEngine:
     def _finalize_trade_at_end(
         self, trade: _ActiveFuturesTrade, final_candle: Candle
     ) -> dict:
-        exit_price = final_candle.close
+        exit_price = self._apply_slippage(final_candle.close, trade.direction)
         amount = trade.entry_amount * trade.remaining_fraction
         value = amount * trade.entry_price
 
@@ -458,6 +505,7 @@ class FuturesBacktestEngine:
         pnl = gross_pnl - fee
 
         return {
+            "entry_id": trade.entry_id,
             "entry_time": trade.entry_time,
             "exit_time": final_candle.timestamp,
             "direction": trade.direction.value,
@@ -476,7 +524,7 @@ class FuturesBacktestEngine:
     def _finalize_liquidation(
         self, trade: _ActiveFuturesTrade, candle: Candle
     ) -> dict:
-        exit_price = trade.liquidation_price
+        exit_price = self._apply_slippage(trade.liquidation_price, trade.direction)
         amount = trade.entry_amount * trade.remaining_fraction
         value = amount * trade.entry_price
 
@@ -494,6 +542,7 @@ class FuturesBacktestEngine:
         )
 
         return {
+            "entry_id": trade.entry_id,
             "entry_time": trade.entry_time,
             "exit_time": candle.timestamp,
             "direction": trade.direction.value,
@@ -545,5 +594,6 @@ class _ActiveFuturesTrade:
     margin_used: float
     liquidation_price: float
     leverage: int
+    entry_id: int = 0
     remaining_fraction: float = 1.0
     tp1_already_hit: bool = False

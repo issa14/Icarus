@@ -1,0 +1,46 @@
+# 🤖 Icarus — Docker Compose
+#
+# Services:
+#   1. icarus        — Bot de trading principal
+#   2. icarus-backtest — Backtest / optimisation (profil séparé)
+
+version: "3.8"
+
+services:
+  # ── Bot de trading principal ─────────────────────────────────────────
+  icarus:
+    build: .
+    container_name: icarus-scalper
+    restart: unless-stopped
+    volumes:
+      # Montez votre config.yaml (avec vos clés) depuis l'hôte
+      - ./config.yaml:/app/config.yaml:ro
+      # Persistance de la DB de risque
+      - ./data:/app/data
+      # Logs persistants
+      - ./logs:/app/logs
+      # Cache de données historiques (optionnel)
+      - ./icarus/cache:/app/icarus/cache
+    environment:
+      - PYTHONUNBUFFERED=1
+      - ICARUS_LOG_LEVEL=${ICARUS_LOG_LEVEL:-INFO}
+    command: python main.py --log-level ${ICARUS_LOG_LEVEL:-INFO}
+    # Healthcheck: le process doit tourner
+    healthcheck:
+      test: ["CMD", "pgrep", "-f", "main.py"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # ── Backtest / Optimisation (exécuté ponctuellement) ──────────────────
+  icarus-backtest:
+    build: .
+    container_name: icarus-backtest
+    profiles:
+      - backtest
+    volumes:
+      - ./config.yaml:/app/config.yaml:ro
+      - ./icarus/cache:/app/icarus/cache
+      - ./icarus/backtest:/app/icarus/backtest
+    command: python run_backtest_futures.py --symbol SOL/USDT --days 30 --leverage 5

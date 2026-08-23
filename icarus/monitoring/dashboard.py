@@ -36,11 +36,17 @@ class Dashboard:
       • Ligne 6 : Health status de chaque module
     """
 
-    def __init__(self, symbol: str = "BTC/USDT", refresh_interval: float = 2.0):
+    def __init__(self, symbol: str = "BTC/USDT", refresh_interval: float = 2.0, timeframe: str = "5m"):
         self._symbol = symbol
         self._refresh_interval = refresh_interval
+        self._timeframe = timeframe
         self._last_render = 0.0
         self._running = True
+        self._cfg_info: dict = {}  # optionnel: infos de config à afficher
+
+    def set_config_info(self, info: dict) -> None:
+        """Affiche un résumé des paramètres clés dans le dashboard."""
+        self._cfg_info = info
 
     # ── Rendu principal ─────────────────────────────────────────────────
 
@@ -54,6 +60,7 @@ class Dashboard:
         last_trade: Optional[ClosedTrade] = None,
         health_statuses: Optional[List[HealthStatus]] = None,
         cooldown_remaining: float = 0.0,
+        scores_summary: str = "",
     ) -> None:
         """Affiche (ou rafraîchit) le dashboard dans la console.
 
@@ -88,7 +95,13 @@ class Dashboard:
         now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
         print("═" * 62)
-        print(f"  🤖 ICARUS SCALPER 1M — {now_str}")
+        tf = self._timeframe.upper() if self._timeframe else "?"
+        print(f"  🤖 ICARUS SCALPER {tf} — {now_str}")
+        if self._cfg_info:
+            cfg = self._cfg_info
+            print(f"  ⚙️  TP1={cfg.get('tp1',0):.1f}% TP2={cfg.get('tp2',0):.1f}% "
+                  f"SL={cfg.get('sl',0):.1f}% Lev={cfg.get('lev',0)}x "
+                  f"Th={cfg.get('th',0):.0f} Kelly={cfg.get('kelly',0)*100:.0f}%")
         print("═" * 62)
 
         # ── Ligne 1 : Prix et Microstructure ──
@@ -102,7 +115,16 @@ class Dashboard:
         else:
             print(f"  📊 {self._symbol:<12} En attente de données...")
 
-        # ── Ligne 2 : Risk ──
+        # ── Ligne 2 : Capital & Equity ──
+        if risk_stats and risk_stats.current_equity > 0:
+            eq = risk_stats.current_equity
+            start = risk_stats.starting_balance or 100.0
+            gain = eq - start
+            print(
+                f"  💰 Equity: {eq:.2f} $ (départ: {start:.0f} $ | {gain:+.2f})"
+            )
+
+        # ── Ligne 3 : Risk ──
         if risk_stats:
             pnl_color = "+" if risk_stats.daily_pnl >= 0 else ""
             halt = "⛔ HALT" if risk_stats.daily_pnl < -1 else "✅ ACTIF"
@@ -157,3 +179,5 @@ class Dashboard:
 
         print("═" * 62)
         print("  Ctrl+C pour arrêter proprement.")
+        if scores_summary:
+            print(f"\033[38;5;240m  📊 Scores: {scores_summary}\033[0m")

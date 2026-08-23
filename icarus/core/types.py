@@ -213,6 +213,10 @@ class IndicatorSuite:
     ready: bool            # True si assez de données pour tous les indicateurs
     regime: MarketRegime   # Régime de marché détecté
     ranging_score: float   # 0-1, 1 = marché complètement rangeant (à éviter)
+    ema_trend: int = 0     # 1 = tendance haussière (EMA9 > EMA21), -1 = baissière, 0 = neutre
+    adx: float = 0.0       # ADX (Average Directional Index), 0-100
+    macd_histogram: float = 0.0  # MACD histogram (>0 = momentum haussier)
+    macd_direction: int = 0      # MACD direction: 1 = bullish, -1 = bearish, 0 = neutre
 
 
 @dataclass(frozen=True, slots=True)
@@ -330,3 +334,5 @@ class BotStats:
     daily_pnl:         float = 0.0
     max_drawdown:      float = 0.0
     uptime_seconds:    float = 0.0
+    starting_balance:  float = 0.0   # capital de départ
+    current_equity:    float = 0.0   # balance actuelle

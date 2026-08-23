@@ -122,7 +122,72 @@ def compute_metrics(
         "trades_per_day": round(trades_per_day, 1),
         "duration_days": round(duration_days, 1),
         "final_balance": round(equity[-1]["equity"], 3),
+        **_per_entry_metrics(trades, duration_days),
     }
+
+
+def _per_entry_metrics(trades: list[dict], duration_days: float) -> dict:
+    """Métriques agrégées par *entrée*, et non par sortie.
+
+    Une entrée peut produire plusieurs lignes de trade (clôture partielle au
+    TP1, puis solde au TP2 ou au SL).  Compter ces lignes séparément fausse le
+    win rate : une entrée qui touche TP1 puis repart au stop est comptée
+    « 1 gain + 1 perte », ce qui gonfle le WR et le nombre de trades.
+
+    Ces métriques regroupent les sorties par ``entry_id`` et jugent chaque
+    entrée sur son PnL net total — c'est la définition qui compte pour fixer
+    un objectif de win rate.
+    """
+    if not trades or "entry_id" not in trades[0]:
+        return {}
+
+    by_entry: dict = {}
+    for t in trades:
+        eid = t.get("entry_id")
+        if eid is None:
+            continue
+        e = by_entry.setdefault(eid, {"pnl": 0.0, "direction": t.get("direction")})
+        e["pnl"] += t["pnl_usd"]
+
+    if not by_entry:
+        return {}
+
+    pnls = [e["pnl"] for e in by_entry.values()]
+    n = len(pnls)
+    wins = [p for p in pnls if p > 0]
+    losses = [p for p in pnls if p <= 0]
+
+    gross_profit = sum(wins)
+    gross_loss = abs(sum(losses))
+    pf = gross_profit / gross_loss if gross_loss > 1e-9 else (float("inf") if gross_profit > 0 else 0.0)
+
+    avg_win = float(np.mean(wins)) if wins else 0.0
+    avg_loss = float(np.mean(losses)) if losses else 0.0
+    payoff = abs(avg_win / avg_loss) if abs(avg_loss) > 1e-9 else 0.0
+
+    out = {
+        "entries_total": n,
+        "entries_per_day": round(n / duration_days, 2) if duration_days > 0 else 0.0,
+        "win_rate_per_entry": round(len(wins) / n * 100, 1),
+        "profit_factor_per_entry": round(pf, 2) if pf != float("inf") else 999.0,
+        "payoff_per_entry": round(payoff, 2),
+    }
+
+    # ── Longs vs shorts : un edge doit tenir dans les deux sens ──
+    for label, key in (("LONG", "long"), ("SHORT", "short")):
+        side = [e["pnl"] for e in by_entry.values() if e["direction"] == label]
+        if not side:
+            out[f"{key}_entries"] = 0
+            continue
+        s_wins = [p for p in side if p > 0]
+        s_gp = sum(s_wins)
+        s_gl = abs(sum(p for p in side if p <= 0))
+        out[f"{key}_entries"] = len(side)
+        out[f"{key}_win_rate"] = round(len(s_wins) / len(side) * 100, 1)
+        out[f"{key}_pnl_usd"] = round(sum(side), 3)
+        out[f"{key}_profit_factor"] = round(s_gp / s_gl, 2) if s_gl > 1e-9 else 999.0
+
+    return out
 
 
 def _build_equity_curve(trades: list[dict], initial: float) -> list[dict]:

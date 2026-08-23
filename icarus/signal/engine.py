@@ -32,8 +32,11 @@ from icarus.core.types import (
 )
 from icarus.signal.indicators import (
     bollinger_continuous,
+    compute_adx,
     compute_atr,
     compute_choppiness,
+    compute_ema_trend,
+    compute_macd,
     compute_volume_surge,
     detect_engulfing,
     engulfing_quality,
@@ -96,6 +99,7 @@ class ScalpingSignalEngine(SignalEngineInterface):
                 self._config.min_atr_percent,
                 self._config.max_atr_percent,
                 self._config.spread_max_percent,
+                timestamp=snapshot.timestamp,
             )
 
             if not ok:
@@ -119,6 +123,7 @@ class ScalpingSignalEngine(SignalEngineInterface):
                 tp1=self._config.tp1_percent,
                 tp2=self._config.tp2_percent,
                 tp1_fraction=self._config.tp1_fraction,
+                min_confluences=self._config.min_confluences,
             )
 
             if signal.action != TradeAction.WAIT:
@@ -255,6 +260,15 @@ class ScalpingSignalEngine(SignalEngineInterface):
         # ── Ranging Score (market_state) ──
         ranging = compute_ranging_score(highs, lows, closes, period=10)
 
+        # ── EMA Trend (filtre directionnel) ──
+        ema_trend = compute_ema_trend(closes, fast_period=9, slow_period=21)
+
+        # ── ADX (filtre de marché directionnel) ──
+        adx = compute_adx(highs, lows, closes, period=14)
+
+        # ── MACD (momentum) ──
+        macd_data = compute_macd(closes)
+
         # ── Ready ──
         ready = len(closes) >= 50 and atr_val > 0
 
@@ -275,6 +289,10 @@ class ScalpingSignalEngine(SignalEngineInterface):
             ready=ready,
             regime=regime,
             ranging_score=ranging,
+            ema_trend=ema_trend,
+            adx=adx,
+            macd_histogram=macd_data["histogram"],
+            macd_direction=macd_data["direction"],
         )
 
     @staticmethod

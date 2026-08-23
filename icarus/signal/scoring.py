@@ -12,6 +12,7 @@ V2: Pénalité de ranging (market_state.py) intégrée.
 
 from __future__ import annotations
 
+import datetime as dt
 import logging
 import time
 from typing import Dict, Optional, Tuple
@@ -117,8 +118,14 @@ def calculate_levels(
     tp2: float,
     atr_percent: float = 0.002,
 ) -> Dict[str, float]:
-    """Calcule les prix opérationnels (entry limit, SL, TP1, TP2)."""
-    entry_offset = min(0.0005, max(0.0001, atr_percent * 0.08))
+    """Calcule les prix opérationnels (entry limit, SL, TP1, TP2).
+
+    L'entry offset est calibré pour donner une vraie marge d'entrée :
+    ~15% de l'ATR, avec un minimum de 0.03% et un max de 0.15%.
+    Cela évite les entrées trop proches du mid qui se font
+    immédiatement stopper par le bruit.
+    """
+    entry_offset = min(0.0015, max(0.0003, atr_percent * 0.15))
 
     if direction == Direction.LONG:
         entry = mid_price * (1 - entry_offset)
@@ -140,7 +147,52 @@ def calculate_levels(
 
 
 # ═══════════════════════════════════════════════════════════════════════════
-# 5. FILTRES DE SÉCURITÉ (anti-slippage, anti-range)
+# 5. CONFLUENCES (nombre d'indicateurs alignés)
+# ═══════════════════════════════════════════════════════════════════════════
+
+
+def count_confluences(
+    indicators: IndicatorSuite,
+    direction: Direction,
+) -> int:
+    """Returns the number of indicators aligned with the given direction.
+
+    Each indicator is binarized (0 or 1).  The total is 0-5.
+
+    Indicators checked:
+      1. RSI         — rsi_*_score > 0.5
+      2. Bollinger   — bollinger_*_score > 0.5
+      3. Engulfing   — engulfing direction matches
+      4. Volume surge — volume_surge_quality > 0.5
+      5. Trend       — choppiness < 38.2
+    """
+    count = 0
+
+    if direction == Direction.LONG:
+        if indicators.rsi_long_score > 0.5:
+            count += 1
+        if indicators.bollinger_long_score > 0.5:
+            count += 1
+        if indicators.engulfing == 1:
+            count += 1
+    else:
+        if indicators.rsi_short_score > 0.5:
+            count += 1
+        if indicators.bollinger_short_score > 0.5:
+            count += 1
+        if indicators.engulfing == -1:
+            count += 1
+
+    if indicators.volume_surge_quality > 0.5:
+        count += 1
+    if indicators.choppiness < 38.2:
+        count += 1
+
+    return count
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# 6. FILTRES DE SÉCURITÉ (anti-slippage, anti-range)
 # ═══════════════════════════════════════════════════════════════════════════
 
 def safety_filters_ok(
@@ -149,8 +201,19 @@ def safety_filters_ok(
     min_atr: float,
     max_atr: float,
     max_spread: float,
+    timestamp: Optional[float] = None,
 ) -> Tuple[bool, str]:
-    """Vérifie les filtres stricts avant d'accepter un signal."""
+    """Vérifie les filtres stricts avant d'accepter un signal.
+
+    Parameters
+    ----------
+    timestamp : float, optional
+        Horodatage Unix (secondes) du snapshot évalué.  Utilisé par le filtre
+        horaire.  **Doit** être fourni : en backtest c'est l'horodatage de la
+        bougie, en live celui du snapshot.  Sans lui le filtre horaire est
+        désactivé, car se rabattre sur l'horloge système ferait dépendre le
+        résultat d'un backtest de l'heure à laquelle on le lance.
+    """
     if not indicators.ready:
         return False, "Données insuffisantes"
 
@@ -171,6 +234,17 @@ def safety_filters_ok(
     if indicators.engulfing != 0 and atr_pct < 0.0008:
         return False, "Engulfing sur marché trop plat"
 
+    # ── ADX filter: ignorer les marchés sans direction ──
+    # (désactivé pour l'instant — trop restrictif sur certaines paires)
+    # if indicators.adx > 0 and indicators.adx < 20:
+    #     return False, f"ADX trop faible ({indicators.adx:.1f}), marché sans tendance"
+
+    # ── Filtre horaire: éviter les heures creuses (00h-06h UTC) ──
+    if timestamp is not None:
+        hour_utc = dt.datetime.fromtimestamp(timestamp, dt.timezone.utc).hour
+        if 0 <= hour_utc < 6:
+            return False, f"Heures creuses (UTC {hour_utc}h), volatilité trop faible"
+
     return True, ""
 
 
@@ -186,17 +260,42 @@ def build_signal(
     tp1: float,
     tp2: float,
     tp1_fraction: float = 0.6,
+    min_confluences: int = 1,
 ) -> TradingSignal:
-    """Point d'entrée unique : évalue les scores et retourne un TradingSignal."""
+    """Point d'entrée unique : évalue les scores et retourne un TradingSignal.
+
+    Parameters
+    ----------
+    min_confluences : int
+        Minimum number of aligned indicators required to emit a signal (1-5).
+    """
     threshold = adaptive_threshold(indicators.atr_percent, base_threshold)
 
     sl = score_long(indicators, micro)
     ss = score_short(indicators, micro)
 
-    # Pénalité de ranging : si ranging_score > 0.6, on réduit le score
-    ranging_penalty = 1.0 - min(1.0, max(0.0, indicators.ranging_score - 0.6) / 0.4)
+    # Pénalité de ranging : si ranging_score > 0.7, on réduit le score
+    # (le safety filter rejette déjà à >= 0.75, donc cette pénalité agit
+    #  dans la zone grise 0.7-0.75)
+    ranging_penalty = 1.0 - min(1.0, max(0.0, indicators.ranging_score - 0.7) / 0.3)
     sl *= ranging_penalty
     ss *= ranging_penalty
+
+    # ── Pénalité de contre-tendance EMA ──
+    # Si le signal va contre la tendance EMA9/21, on réduit le score de 20%
+    ema_trend = getattr(indicators, 'ema_trend', 0)
+    if ema_trend == 1:   # Tendance haussière → pénaliser les SHORT
+        ss *= 0.8
+    elif ema_trend == -1:  # Tendance baissière → pénaliser les LONG
+        sl *= 0.8
+
+    # ── Bonus MACD (momentum alignment) ──
+    # +8 points si le MACD confirme la direction, pas de pénalité
+    macd_dir = getattr(indicators, 'macd_direction', 0)
+    if macd_dir == 1:     # MACD haussier
+        sl += 8.0
+    elif macd_dir == -1:  # MACD baissier
+        ss += 8.0
 
     direction = None
     score = 0.0
@@ -221,6 +320,27 @@ def build_signal(
             timestamp=time.time(),
         )
 
+    # ── Confluence gate ──
+    if min_confluences > 1:
+        conf = count_confluences(indicators, direction)
+        if conf < min_confluences:
+            logger.debug(
+                f"Signal rejeté (confluences={conf}/{min_confluences}) "
+                f"score={score:.1f}"
+            )
+            return TradingSignal(
+                action=TradeAction.WAIT,
+                direction=None,
+                score=score,
+                entry=0.0,
+                sl=0.0,
+                tp1=0.0,
+                tp2=0.0,
+                tp1_fraction=tp1_fraction,
+                reason=f"Pas assez de confluences ({conf}/{min_confluences}) | score={score:.1f}",
+                timestamp=time.time(),
+            )
+
     levels = calculate_levels(
         mid_price=micro.mid_price,
         direction=direction,
@@ -239,6 +359,6 @@ def build_signal(
         tp1=levels["tp1"],
         tp2=levels["tp2"],
         tp1_fraction=tp1_fraction,
-        reason=f"{direction.value} signal | score={score:.1f} (≥{threshold:.1f})",
+        reason=f"{direction.value} signal | score={score:.1f} (≥{threshold:.1f}) | conf={count_confluences(indicators, direction)}/5",
         timestamp=time.time(),
     )

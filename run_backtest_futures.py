@@ -35,7 +35,7 @@ def format_metrics(metrics: dict) -> str:
 
     # Performance
     lines.append(f"  Final Balance:        ${metrics.get('final_balance', 0):,.2f}")
-    lines.append(f"  Total Return:         {metrics.get('total_return_percent', 0):.2f}%")
+    lines.append(f"  Total Return:         {metrics.get('total_return_pct', 0):.2f}%")
     lines.append(f"  Win Rate:             {metrics.get('win_rate', 0):.1f}%")
 
     # Trades
@@ -50,6 +50,24 @@ def format_metrics(metrics: dict) -> str:
     lines.append(f"  Sharpe Ratio:         {metrics.get('sharpe_ratio', 0):.2f}")
     lines.append(f"  Profit Factor:        {metrics.get('profit_factor', 0):.2f}")
 
+    # ── Par ENTRÉE (la mesure qui compte : TP1 + TP2 = une seule entrée) ──
+    if metrics.get("entries_total"):
+        lines.append("\n  ── Par entrée ──")
+        lines.append(f"  Entrées:              {metrics.get('entries_total', 0)}"
+                     f"  ({metrics.get('entries_per_day', 0):.2f}/jour)")
+        lines.append(f"  Win Rate / entrée:    {metrics.get('win_rate_per_entry', 0):.1f}%")
+        lines.append(f"  Profit Factor:        {metrics.get('profit_factor_per_entry', 0):.2f}")
+        lines.append(f"  Payoff:               {metrics.get('payoff_per_entry', 0):.2f}")
+        for label, key in (("Longs ", "long"), ("Shorts", "short")):
+            n = metrics.get(f"{key}_entries", 0)
+            if n:
+                lines.append(
+                    f"  {label}:               {n:>3} entrées | "
+                    f"WR {metrics.get(f'{key}_win_rate', 0):.0f}% | "
+                    f"PF {metrics.get(f'{key}_profit_factor', 0):.2f} | "
+                    f"PnL ${metrics.get(f'{key}_pnl_usd', 0):+.2f}"
+                )
+
     # Signals
     lines.append(f"\n  Signals Generated:    {metrics.get('signals_total', 0)}")
     lines.append(f"  Signals Traded:       {metrics.get('signals_traded', 0)}")
@@ -58,10 +76,10 @@ def format_metrics(metrics: dict) -> str:
     return "\n".join(lines)
 
 
-def ensure_data(symbol: str, days: int) -> Path:
+def ensure_data(symbol: str, days: int, timeframe: str = "5m") -> Path:
     """Ensure CSV data exists, download if missing."""
     safe_name = symbol.replace("/", "_")
-    data_file = Path(f"icarus/cache/{safe_name}_1m_{days}d.csv")
+    data_file = Path(f"icarus/cache/{safe_name}_{timeframe}_{days}d.csv")
 
     if data_file.exists():
         logger.info(f"✓ Found data file: {data_file}")
@@ -71,7 +89,7 @@ def ensure_data(symbol: str, days: int) -> Path:
     logger.info(f"⏳ Downloading {days}d of {symbol} data...")
 
     result = subprocess.run(
-        [sys.executable, "scripts/download_data.py", "--symbols", symbol, "--days", str(days)],
+        [sys.executable, "scripts/download_data.py", "--symbols", symbol, "--days", str(days), "--timeframe", timeframe],
         capture_output=True,
         text=True,
     )
@@ -104,6 +122,10 @@ def main():
         help="Leverage multiplier (default: 5)",
     )
     parser.add_argument(
+        "--timeframe", type=str, default="5m",
+        help="Candle timeframe: 1m, 5m, 15m... (default: 5m)",
+    )
+    parser.add_argument(
         "--balance", type=float, default=100.0,
         help="Initial balance in USDT (default: 100.0)",
     )
@@ -118,7 +140,7 @@ def main():
     print("=" * 80)
 
     # Ensure data exists
-    data_file = ensure_data(args.symbol, args.days)
+    data_file = ensure_data(args.symbol, args.days, args.timeframe)
 
     # Load config
     try:
