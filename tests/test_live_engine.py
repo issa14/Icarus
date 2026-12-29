@@ -271,3 +271,24 @@ def test_papier_funding_paye_par_le_long(tmp_path, monkeypatch):
 ])
 def test_round_step(qty, step, expected):
     assert round_step(qty, step) == expected
+
+
+def test_tout_fermer_interrompt_un_rebalancement(make):
+    engine, _, store = make()
+    original = engine._order
+
+    async def order_then_pause(*args, **kw):
+        await original(*args, **kw)
+        engine._store.set("paused", True)  # l'utilisateur appuie après le 1er ordre
+
+    engine._order = order_then_pause
+    tick(engine)
+    assert len(store.fills()) == 1
+    assert store.get("last_decision") is None
+
+
+def test_un_rebalancement_long_n_est_pas_une_erreur(make):
+    engine, _, _ = make()
+    engine._started -= 10_000
+    tick(engine)
+    assert engine.status()["state"] == "running"

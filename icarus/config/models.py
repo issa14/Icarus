@@ -251,10 +251,12 @@ class PortfolioConfig(BaseModel):
     )
     symbols: List[str] = Field(
         default=["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "DOGEUSDT",
-                 "ADAUSDT", "AVAXUSDT", "LINKUSDT", "LTCUSDT"],
+                 "ADAUSDT", "AVAXUSDT", "LINKUSDT", "LTCUSDT", "DOTUSDT", "BCHUSDT",
+                 "ETCUSDT", "ATOMUSDT", "UNIUSDT", "FILUSDT", "AAVEUSDT", "NEARUSDT",
+                 "TRXUSDT", "XLMUSDT"],
         min_length=1, description="Paires USDS-M, format Binance",
     )
-    strategy: str = Field(default="tsmom_ens", description="Clé de icarus.strategy.core.FAMILIES")
+    strategy: str = Field(default="trois_primes", description="Clé de icarus.strategy.core.FAMILIES")
     bar: str = Field(default="4h", pattern=r"^(1|2|4|8|12)h$|^1D$")
     target_vol: float = Field(default=0.15, gt=0, le=1.0)
     vol_days: int = Field(default=30, ge=5, le=120)
@@ -263,7 +265,10 @@ class PortfolioConfig(BaseModel):
     rebalance_hours: int = Field(default=24, ge=1, le=168)
     band: float = Field(default=0.25, ge=0, lt=1)
 
-    paper_balance: float = Field(default=100.0, gt=0)
+    paper_balance: float = Field(
+        default=1000.0, gt=0,
+        description="Sous ~500 $, les minimums d'ordre de Binance empêchent de suivre la stratégie",
+    )
     leverage: int = Field(default=5, ge=1, le=20,
                           description="Levier de marge côté exchange ; l'exposition est bornée par max_gross")
 

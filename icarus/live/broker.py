@@ -70,7 +70,8 @@ class Broker(ABC):
     name: str
 
     @abstractmethod
-    def prepare(self, symbols: Sequence[str], rules: Mapping[str, MarketRules]) -> None: ...
+    def prepare(self, symbols: Sequence[str], rules: Mapping[str, MarketRules]) -> list[str]:
+        """Configure le compte ; rend les avertissements à signaler."""
 
     @abstractmethod
     def account(self, ticks: Mapping[str, Tick]) -> Account: ...
@@ -98,8 +99,8 @@ class PaperBroker(Broker):
             "balance": initial_balance, "positions": {}, "next_funding": {}, "stops": {}}
         self._s = state
 
-    def prepare(self, symbols, rules) -> None:
-        self._rules = dict(rules)
+    def prepare(self, symbols, rules) -> list[str]:
+        return []
 
     def _save(self) -> None:
         self._store.set("paper", self._s)
@@ -170,7 +171,10 @@ class BinanceBroker(Broker):
         self._leverage = leverage
         self._x = ccxt.binance({
             "apiKey": cfg.api_key, "secret": cfg.api_secret,
-            "enableRateLimit": True, "options": {"defaultType": "future"},
+            "enableRateLimit": True, "timeout": 30_000,
+            # Ne charger que l'USDS-M : par défaut CCXT interroge aussi le Spot et le
+            # COIN-M, et une lenteur de ces API sans rapport bloquerait le démarrage.
+            "options": {"defaultType": "future", "fetchMarkets": {"types": ["linear"]}},
         })
         if cfg.sandbox:
             # Méthode native : une substitution manuelle d'URL laisse CCXT appeler
@@ -182,10 +186,11 @@ class BinanceBroker(Broker):
     def _unified(symbol: str) -> str:
         return f"{symbol.removesuffix('USDT')}/USDT:USDT"
 
-    def prepare(self, symbols, rules) -> None:
-        self._rules = dict(rules)
+    def prepare(self, symbols, rules) -> list[str]:
         self._symbols = list(symbols)
         self._x.load_markets()
+        if self._x.fetch_position_mode(None, {"subType": "linear"})["hedged"]:
+            raise ValueError("Compte en mode hedge : passez-le en « One-way » dans Binance")
         for s in symbols:
             u = self._unified(s)
             try:
@@ -195,6 +200,13 @@ class BinanceBroker(Broker):
                 if "-4046" not in str(e):
                     logger.warning("Mode de marge inchangé sur %s : %s", s, e)
             self._x.set_leverage(self._leverage, u)
+        foreign = [p["info"]["symbol"] for p in self._x.fetch_positions()
+                   if float(p["contracts"] or 0) and p["info"]["symbol"] not in self._symbols]
+        if foreign:
+            return [f"Compte partagé : {len(foreign)} position(s) étrangère(s) au bot "
+                    f"({', '.join(foreign[:5])}…). Leur PnL compte dans l'équité et dans "
+                    "les limites de perte ; un compte dédié est préférable."]
+        return []
 
     def account(self, ticks) -> Account:
         bal = self._x.fetch_balance()

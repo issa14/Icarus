@@ -1,0 +1,1 @@
+{"state":"running","reason":null,"mode":"papier","strategy":"tsmom_ens","equity":999.96,"unrealized_pnl":-0.014,"daily_pnl":-0.035,"daily_pnl_pct":-0.0035,"drawdown_pct":-0.0035,"gross_exposure":0.052,"open_positions":3,"limits":{"daily_loss_pct":5.0,"drawdown_pct":15.0},"last_decision_at":1798569178.81,"uptime_seconds":93.9,"updated_at":1798569206.4}

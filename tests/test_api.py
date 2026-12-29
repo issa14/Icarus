@@ -22,7 +22,7 @@ AUTH = {"Authorization": f"Bearer {TOKEN}"}
 @pytest.fixture
 def client(tmp_path):
     store = Store(str(tmp_path / "a.db"))
-    engine = LiveEngine(PortfolioConfig(symbols=SYMBOLS, strategy="tsmom_ens"),
+    engine = LiveEngine(PortfolioConfig(symbols=SYMBOLS, strategy="trois_primes"),
                         PaperBroker(store, 10_000), FakeMarket(), store)
     asyncio.run(engine._prepare())
     asyncio.run(engine.tick())

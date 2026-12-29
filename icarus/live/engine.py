@@ -109,7 +109,9 @@ class LiveEngine:
                 missing = set(self._cfg.symbols) - set(self._rules)
                 if missing:
                     raise ValueError(f"Paires non négociables : {', '.join(sorted(missing))}")
-                await asyncio.to_thread(self._broker.prepare, self._cfg.symbols, self._rules)
+                for warning in await asyncio.to_thread(
+                        self._broker.prepare, self._cfg.symbols, self._rules):
+                    self._event("warning", warning)
                 return
             except ValueError:
                 raise
@@ -142,6 +144,7 @@ class LiveEngine:
         self._ticks = await asyncio.to_thread(self._market.ticks)
         self._account = await asyncio.to_thread(self._broker.account, self._ticks)
         now, eq = time.time(), self._account.equity
+        self._last_ok = now
         self._store.set("peak", max(self._store.get("peak", eq), eq))
         day = time.strftime("%Y-%m-%d", time.gmtime(now))
         if (self._store.get("day") or {}).get("date") != day:
@@ -215,6 +218,11 @@ class LiveEngine:
         for s, cur, new in moves:
             if new == cur:
                 continue
+            if self.paused:
+                # Pause ou fermeture demandée en cours de route : on rend la main tout
+                # de suite, la décision reste à reprendre.
+                await self._sync_stops()
+                return
             try:
                 if not await self._move(s, new * eq):
                     skipped.append(s)
@@ -256,7 +264,8 @@ class LiveEngine:
         await self._order(symbol, delta, reducing, "rebalancement")
         return True
 
-    async def _order(self, symbol: str, qty: float, reduce_only: bool, reason: str) -> None:
+    async def _order(self, symbol: str, qty: float, reduce_only: bool, reason: str,
+                     refresh: bool = True) -> None:
         before = self._account.positions.get(symbol)
         fill = await asyncio.to_thread(
             self._broker.market_order, symbol, qty, reduce_only, self._ticks)
@@ -267,11 +276,16 @@ class LiveEngine:
         if fill.qty:
             self._store.add_fill(symbol, "buy" if fill.qty > 0 else "sell", abs(fill.qty),
                                  fill.price, fill.fee, realized, reason)
+        self._last_ok = time.time()
+        if refresh:
+            await self._reload_account()
+        if abs(fill.qty) < abs(qty) - self._rules[symbol].step / 2:
+            raise RuntimeError(f"exécution partielle {fill.qty:g}/{qty:g}")
+
+    async def _reload_account(self) -> None:
         self._account = await asyncio.to_thread(self._broker.account, self._ticks)
         self._store.set("known_positions",
                         {s: p.qty for s, p in self._account.positions.items()})
-        if abs(fill.qty) < abs(qty) - self._rules[symbol].step / 2:
-            raise RuntimeError(f"exécution partielle {fill.qty:g}/{qty:g}")
 
     async def _sync_stops(self) -> None:
         d = self._cfg.disaster_stop
@@ -287,10 +301,12 @@ class LiveEngine:
         errors = []
         for s, p in list(self._account.positions.items()):
             try:
-                await self._order(s, -p.qty, True, reason)
+                # Sans relire le compte à chaque ordre : ici, chaque seconde compte.
+                await self._order(s, -p.qty, True, reason, refresh=False)
             except Exception as e:
                 logger.exception("Clôture en échec sur %s", s)
                 errors.append(f"{s} ({e})")
+        await self._reload_account()
         await self._sync_stops()
         if errors:
             self._event("critical", f"POSITIONS ENCORE OUVERTES : {'; '.join(errors)[:250]}")
@@ -327,8 +343,9 @@ class LiveEngine:
 
     async def flatten(self) -> None:
         """Ferme tout et met en pause."""
+        # Avant le verrou : interrompt un rebalancement en cours au lieu de l'attendre.
+        self._store.set("paused", True)
         async with self._lock:
-            self._store.set("paused", True)
             await self._refresh()
             await self._flatten("fermeture manuelle")
             # À la reprise, on reconstruit le portefeuille sans attendre demain.
