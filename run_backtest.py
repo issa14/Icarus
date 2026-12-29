@@ -9,7 +9,6 @@ Pour le backtesting futures, utilisez run_backtest_futures.py.
 import sys
 import logging
 from pathlib import Path
-from datetime import datetime
 
 sys.path.insert(0, str(Path(__file__).parent))
 
@@ -99,12 +98,12 @@ def main():
     print(f"BACKTEST RESULTS - {result.symbol}")
     print("=" * 80)
     
-    print(f"\nConfiguration:")
+    print("\nConfiguration:")
     print(f"  Initial Balance:      ${100.0:.2f}")
     print(f"  Test Duration:        {result.elapsed_seconds:.1f}s")
-    print(f"  Candles Processed:    (from CSV)")
+    print("  Candles Processed:    (from CSV)")
     
-    print(f"\nStrategy Parameters:")
+    print("\nStrategy Parameters:")
     print(f"  TP1:                  {scalping_cfg.tp1_percent*100:.2f}%")
     print(f"  TP2:                  {scalping_cfg.tp2_percent*100:.2f}%")
     print(f"  SL:                   {scalping_cfg.fixed_sl_percent*100:.2f}%")
@@ -112,11 +111,11 @@ def main():
     print(f"  Risk/Trade:           {scalping_cfg.risk_per_trade*100:.2f}%")
     
     if result.metrics:
-        print(f"\nPerformance Metrics:")
+        print("\nPerformance Metrics:")
         print(format_metrics(result.metrics))
     
     if result.trades:
-        print(f"\n\nRecent Trades (last 5):")
+        print("\n\nRecent Trades (last 5):")
         print("─" * 80)
         for trade in result.trades[-5:]:
             direction_str = trade['direction'] if isinstance(trade['direction'], str) else trade['direction'].value
@@ -124,7 +123,7 @@ def main():
             print(f"  {trade['entry_time'][:19]} | {direction} @ ${trade['entry_price']:.4f} → ${trade['exit_price']:.4f} | "
                   f"PnL: ${trade['pnl_usd']:+.2f} ({trade['pnl_percent']:+.1f}%)")
     else:
-        print(f"\n❌ No completed trades during backtest.")
+        print("\n❌ No completed trades during backtest.")
     
     print("\n" + "=" * 80)
     

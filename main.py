@@ -1,13 +1,9 @@
 #!/usr/bin/env python3
-"""main.py — Point d'entrée du bot Icarus.
+"""main.py — Démarre le moteur live, l'API et Telegram dans une même boucle.
 
-Usage:
-    python main.py [--config config.yaml]
+    ICARUS_API_TOKEN=... python main.py [--config config.yaml] [--no-api]
 
-Le fichier principal est volontairement minimal (moins de 30 lignes).
-Toute la logique est dans l'orchestrateur et les modules.
-
-═══════════════════════════════════════════════════════════════════════════════
+Par défaut : compte papier local, aucune clé nécessaire.
 """
 
 from __future__ import annotations
@@ -15,80 +11,139 @@ from __future__ import annotations
 import argparse
 import asyncio
 import logging
+import os
+import signal
 import sys
 
-from icarus.orchestrator import Orchestrator
+from icarus.config.loader import generate_example_config, load_config
+from icarus.config.models import BaseConfig
+from icarus.live.broker import BinanceBroker, Broker, PaperBroker
+from icarus.live.engine import LiveEngine
+from icarus.live.market import MarketData
+from icarus.live.store import Store
+from icarus.monitoring.telegram import TelegramBot
+
+logger = logging.getLogger("icarus")
+
+REAL_MONEY_ENV = "ICARUS_ALLOW_REAL_MONEY"
 
 
-def setup_logging(level: str = "INFO", log_file: str = "icarus.log"):
-    """Configure le logging."""
-    logging.basicConfig(
-        level=getattr(logging, level.upper(), logging.INFO),
-        format="%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-        handlers=[
-            logging.FileHandler(log_file),
-            logging.StreamHandler(),
-        ],
-    )
-
-    # Réduire le bruit des librairies externes
-    for lib in ("ccxt", "websockets", "urllib3", "asyncio"):
-        logging.getLogger(lib).setLevel(logging.WARNING)
+def build_broker(cfg: BaseConfig, store: Store) -> Broker:
+    if cfg.portfolio.broker == "paper":
+        return PaperBroker(store, cfg.portfolio.paper_balance)
+    # Deux verrous indépendants : une faute de frappe dans le YAML ne doit pas
+    # suffire à engager de l'argent.
+    if not cfg.exchange.sandbox and os.environ.get(REAL_MONEY_ENV) != "yes":
+        raise SystemExit(
+            f"exchange.sandbox est à false : argent réel. Refusé sans {REAL_MONEY_ENV}=yes.")
+    return BinanceBroker(cfg.exchange, cfg.portfolio.leverage)
 
 
-def main():
-    """Point d'entrée principal."""
-    parser = argparse.ArgumentParser(
-        description="🤖 Icarus — Bot de scalping intraday automatisé",
-    )
-    parser.add_argument(
-        "--config",
-        type=str,
-        default="config.yaml",
-        help="Chemin vers le fichier de configuration YAML (défaut: config.yaml)",
-    )
-    parser.add_argument(
-        "--log-level",
-        type=str,
-        default="INFO",
-        choices=["DEBUG", "INFO", "WARNING", "ERROR"],
-        help="Niveau de log (défaut: INFO)",
-    )
-    parser.add_argument(
-        "--generate-config",
-        action="store_true",
-        help="Génère un fichier de configuration exemple et quitte.",
-    )
+def register_commands(bot: TelegramBot, engine: LiveEngine) -> None:
+    async def status(*_):
+        s = engine.status()
+        return (f"<b>{s['state']}</b> ({s['mode']})\nÉquité : {s['equity'] or 0:.2f} $\n"
+                f"Jour : {s['daily_pnl']:+.2f} $ ({s['daily_pnl_pct']:+.2f} %)\n"
+                f"Positions : {s['open_positions']} · exposition {s['gross_exposure']:.0%}")
 
-    args = parser.parse_args()
+    async def positions(*_):
+        return "\n".join(f"{p['symbol']} {p['side']} {p['notional']:.2f} $ "
+                         f"({p['unrealized_pnl']:+.2f} $)" for p in engine.positions()) or "Aucune position"
 
-    # Génération de config exemple
-    if args.generate_config:
-        from icarus.config.loader import generate_example_config
-        generate_example_config(args.config)
-        return
+    async def pause(*_):
+        engine.pause()
 
-    # Setup logging
-    setup_logging(level=args.log_level)
+    async def resume(*_):
+        await engine.resume()
 
-    logger = logging.getLogger("main")
-    logger.info("🚀 Démarrage de Icarus...")
+    async def flatten(*_):
+        await engine.flatten()
 
-    # Windows compatibility
-    if sys.platform == "win32":
-        asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+    for name, fn in {"status": status, "positions": positions, "pause": pause,
+                     "resume": resume, "flatten": flatten}.items():
+        bot.register_command(name, fn)
 
-    # Lancer l'orchestrateur
-    orchestrator = Orchestrator(config_path=args.config)
 
+async def run(cfg: BaseConfig, with_api: bool) -> None:
+    # Base distincte par mode : l'historique papier ne doit jamais se mélanger à
+    # celui d'un vrai compte (pic d'équité, limites de perte, exécutions).
+    mode = "paper" if cfg.portfolio.broker == "paper" else ("demo" if cfg.exchange.sandbox else "real")
+    root, ext = os.path.splitext(cfg.portfolio.db_path)
+    store = Store(f"{root}_{mode}{ext}")
+
+    bot = TelegramBot(cfg.telegram)
+    engine = LiveEngine(cfg.portfolio, build_broker(cfg, store), MarketData(), store,
+                        notify=bot.send_text if bot.is_available else None)
+    if bot.is_available:
+        register_commands(bot, engine)
+        await bot.start_bot()
+
+    tasks = [asyncio.create_task(engine.run(), name="moteur")]
+    server = None
+    if with_api and cfg.api.enabled:
+        import uvicorn
+
+        from icarus.api.app import create_app
+
+        app = create_app(engine, store, os.environ.get("ICARUS_API_TOKEN", ""))
+        server = uvicorn.Server(uvicorn.Config(
+            app, host=cfg.api.host, port=cfg.api.port, log_level="warning"))
+        server.install_signal_handlers = lambda: None
+        server.capture_signals = _no_capture
+        tasks.append(asyncio.create_task(server.serve(), name="api"))
+        logger.info("API sur http://%s:%d", cfg.api.host, cfg.api.port)
+
+    def shutdown() -> None:
+        engine.stop()
+        if server:
+            server.should_exit = True
+
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        try:
+            loop.add_signal_handler(sig, shutdown)
+        except NotImplementedError:  # Windows
+            pass
     try:
-        asyncio.run(orchestrator.run())
-    except KeyboardInterrupt:
-        logger.info("Arrêt manuel demandé (Ctrl+C).")
-    except Exception as e:
-        logger.exception(f"Erreur fatale: {e}")
-        sys.exit(1)
+        # Si l'un des deux tombe, on arrête tout : le superviseur redémarre un
+        # processus sain, plutôt qu'un bot aveugle ou une API sans moteur.
+        await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        shutdown()
+        await asyncio.gather(*tasks)
+    finally:
+        if bot.is_available:
+            await bot.stop()
+        store.close()
+
+
+class _no_capture:
+    """Uvicorn intercepterait SIGTERM et couperait l'API sans arrêter le moteur."""
+
+    def __enter__(self): ...
+    def __exit__(self, *_): ...
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description="Icarus — moteur de portefeuille Futures")
+    ap.add_argument("--config", default="config.yaml")
+    ap.add_argument("--log-level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR"])
+    ap.add_argument("--generate-config", action="store_true", help="Écrit un exemple et quitte")
+    ap.add_argument("--no-api", action="store_true")
+    args = ap.parse_args()
+
+    if args.generate_config:
+        if os.path.exists(args.config):
+            raise SystemExit(f"{args.config} existe déjà — refus de l'écraser (il contient vos clés)")
+        generate_example_config(args.config)
+        return 0
+
+    logging.basicConfig(level=args.log_level, stream=sys.stderr,
+                        format="%(asctime)s %(levelname)-8s %(name)s — %(message)s")
+    for lib in ("ccxt", "urllib3", "websockets"):
+        logging.getLogger(lib).setLevel(logging.WARNING)
+    asyncio.run(run(load_config(args.config), not args.no_api))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

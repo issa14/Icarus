@@ -17,6 +17,7 @@ Si le token n'a pas été changé, les appels sont silently ignorés.
 from __future__ import annotations
 
 import asyncio
+import html
 import logging
 import time
 from datetime import datetime
@@ -115,7 +116,6 @@ class TelegramBot:
             return False
         return True
 
-    @property
     def is_admin(self, chat_id: str) -> bool:
         """Vérifie si un chat_id est autorisé (admin)."""
         allowed = {self._cfg.chat_id}
@@ -268,6 +268,10 @@ class TelegramBot:
     # ────────────────────────────────────────────────────────────────────
     # Notifications automatiques (push)
     # ────────────────────────────────────────────────────────────────────
+
+    def send_text(self, text: str) -> None:
+        """Message brut, échappé : son contenu peut venir d'une erreur d'exchange."""
+        self._enqueue(html.escape(text))
 
     def send_trade_alert(self, trade: ClosedTrade) -> None:
         """🔔 Notifie un trade clôturé (non-bloquant).

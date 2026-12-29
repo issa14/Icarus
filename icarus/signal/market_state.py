@@ -103,7 +103,7 @@ def compute_ranging_score(
     # 3. Score de cohérence directionnelle (pente des closes vs amplitude totale)
     # Une tendance nette a un delta cumulé proche de l'amplitude totale
     total_move = closes[-1] - closes[-(period + 1)]
-    max_range = float(np.max(window_high := highs[-period:])) - float(np.min(window_low := lows[-period:]))
+    max_range = float(np.max(highs[-period:])) - float(np.min(lows[-period:]))
 
     if max_range > 0:
         direction_ratio = abs(total_move) / max_range

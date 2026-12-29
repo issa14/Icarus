@@ -10,13 +10,11 @@ que le bot ne démarre (fail-fast).
 from __future__ import annotations
 
 import logging
-import os
 from pathlib import Path
-from typing import Optional
 
 import yaml
 
-from icarus.config.models import BaseConfig, ScalpingConfig, ExchangeConfig, TelegramConfig
+from icarus.config.models import BaseConfig, ScalpingConfig
 
 logger = logging.getLogger(__name__)
 

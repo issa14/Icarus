@@ -9,7 +9,7 @@ Aucune valeur par défaut cachée — tout est explicite et documenté.
 from __future__ import annotations
 
 from pydantic import BaseModel, Field, field_validator, model_validator
-from typing import List, Optional
+from typing import List, Literal
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -26,7 +26,7 @@ class ExchangeConfig(BaseModel):
     exchange:   str   = Field(default="binance", description="Nom de l'exchange CCXT")
     api_key:    str   = Field(default="", description="Clé API (vide = mode public)")
     api_secret: str   = Field(default="", description="Secret API (vide = mode public)")
-    sandbox:    bool  = Field(default=False, description="Utiliser le testnet si disponible")
+    sandbox:    bool  = Field(default=True, description="Demo trading ; false = argent réel")
 
 
 class DatabaseConfig(BaseModel):
@@ -237,6 +237,68 @@ class ScalpingConfig(BaseModel):
         return self
 
 
+class PortfolioConfig(BaseModel):
+    """Stratégie de portefeuille exécutée par le moteur live (``icarus/live``).
+
+    Les réglages de stratégie sont ceux retenus par la recherche
+    (``docs/STRATEGIE.md``) : les changer ici, c'est trader autre chose que ce qui
+    a été mesuré.
+    """
+
+    broker: Literal["paper", "binance"] = Field(
+        default="paper",
+        description="paper = simulation locale sans clé ; binance = démo ou réel selon exchange.sandbox",
+    )
+    symbols: List[str] = Field(
+        default=["BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "DOGEUSDT",
+                 "ADAUSDT", "AVAXUSDT", "LINKUSDT", "LTCUSDT"],
+        min_length=1, description="Paires USDS-M, format Binance",
+    )
+    strategy: str = Field(default="tsmom_ens", description="Clé de icarus.strategy.core.FAMILIES")
+    bar: str = Field(default="4h", pattern=r"^(1|2|4|8|12)h$|^1D$")
+    target_vol: float = Field(default=0.15, gt=0, le=1.0)
+    vol_days: int = Field(default=30, ge=5, le=120)
+    max_gross: float = Field(default=2.0, gt=0, le=5.0,
+                             description="Exposition brute maximale, en multiples du capital")
+    rebalance_hours: int = Field(default=24, ge=1, le=168)
+    band: float = Field(default=0.25, ge=0, lt=1)
+
+    paper_balance: float = Field(default=100.0, gt=0)
+    leverage: int = Field(default=5, ge=1, le=20,
+                          description="Levier de marge côté exchange ; l'exposition est bornée par max_gross")
+
+    max_daily_loss: float = Field(default=0.05, gt=0, le=0.5,
+                                  description="Perte sur le jour UTC qui coupe tout")
+    max_drawdown: float = Field(default=0.15, gt=0, le=0.5,
+                                description="Recul depuis le pic qui coupe tout")
+    disaster_stop: float = Field(default=0.25, gt=0, le=0.8,
+                                 description="Stop posé chez l'exchange, à cette distance du prix d'entrée")
+
+    poll_seconds: int = Field(default=20, ge=5, le=300)
+    db_path: str = Field(default="icarus_live.db")
+
+    @field_validator("strategy")
+    @classmethod
+    def _strategy_exists(cls, v: str) -> str:
+        from icarus.strategy.core import FAMILIES
+        if v not in FAMILIES:
+            raise ValueError(f"stratégie inconnue : {v} (choix : {', '.join(FAMILIES)})")
+        return v
+
+
+class ApiConfig(BaseModel):
+    """API HTTP/WebSocket pilotée par l'application Android.
+
+    Le jeton vient de la variable d'environnement ``ICARUS_API_TOKEN``, jamais du
+    fichier de configuration.
+    """
+
+    enabled: bool = Field(default=True)
+    host: str = Field(default="127.0.0.1",
+                      description="127.0.0.1 : exposer via un tunnel ou un proxy TLS, jamais en clair")
+    port: int = Field(default=8080, ge=1, le=65535)
+
+
 class TelegramConfig(BaseModel):
     """Configuration des notifications Telegram."""
     enabled: bool = Field(
@@ -329,6 +391,8 @@ class BaseConfig(BaseModel):
     Chargée depuis un fichier YAML et validée avec Pydantic.
     """
     scalping:  ScalpingConfig  = Field(default_factory=ScalpingConfig)
+    portfolio: PortfolioConfig = Field(default_factory=PortfolioConfig)
+    api:       ApiConfig       = Field(default_factory=ApiConfig)
     exchange:  ExchangeConfig  = Field(default_factory=ExchangeConfig)
     telegram:  TelegramConfig  = Field(default_factory=TelegramConfig)
     database:  DatabaseConfig  = Field(default_factory=DatabaseConfig)

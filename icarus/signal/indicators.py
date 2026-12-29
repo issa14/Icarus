@@ -14,7 +14,7 @@ Les formules sont IDENTIQUES à la version de production.
 
 from __future__ import annotations
 
-from typing import Dict, Tuple
+from typing import Dict
 
 import numpy as np
 

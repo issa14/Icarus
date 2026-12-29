@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import logging
 import time
-from typing import List, Optional
 
 import numpy as np
 
@@ -21,7 +20,6 @@ from icarus.core.interfaces import SignalEngine as SignalEngineInterface
 from icarus.core.types import (
     Candle,
     ComponentStatus,
-    Direction,
     HealthStatus,
     IndicatorSuite,
     MarketRegime,

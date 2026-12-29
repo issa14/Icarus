@@ -36,7 +36,6 @@ import os
 import subprocess
 import sys
 import time
-from datetime import timedelta
 from pathlib import Path
 from typing import List, Optional
 
@@ -58,7 +57,7 @@ for _name in ("icarus.signal.engine", "icarus.signal.indicators", "icarus.signal
 # ── Imports Icarus ───────────────────────────────────────────────────────
 from icarus.config.loader import load_config
 from icarus.backtest.futures_engine import FuturesBacktestEngine
-from icarus.backtest.metrics import compute_metrics
+from icarus.config.models import ScalpingConfig
 from icarus.backtest.optimizer import (
     grid_search_futures,
     grid_search_futures_parallel,

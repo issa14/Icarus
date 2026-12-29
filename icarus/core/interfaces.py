@@ -12,7 +12,7 @@ Cela permet de :
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import AsyncIterator, List, Optional
+from typing import List, Optional
 
 from icarus.core.types import (
     BotStats,
@@ -21,7 +21,6 @@ from icarus.core.types import (
     MarketSnapshot,
     MicroStructure,
     OrderRequest,
-    PositionSize,
     TradingSignal,
     ValidatedSignal,
 )

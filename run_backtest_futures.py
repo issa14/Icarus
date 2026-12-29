@@ -15,7 +15,6 @@ import logging
 import subprocess
 import sys
 from pathlib import Path
-from datetime import datetime
 
 sys.path.insert(0, str(Path(__file__).parent))
 
@@ -190,13 +189,13 @@ def main():
     print(f"FUTURES BACKTEST RESULTS — {result.symbol}")
     print("=" * 80)
 
-    print(f"\nConfiguration:")
+    print("\nConfiguration:")
     print(f"  Initial Balance:      ${args.balance:.2f}")
     print(f"  Leverage:             {args.leverage}x")
     print(f"  Margin Mode:          {scalping_cfg.margin_mode}")
     print(f"  Test Duration:        {result.elapsed_seconds:.1f}s")
 
-    print(f"\nStrategy Parameters:")
+    print("\nStrategy Parameters:")
     print(f"  TP1:                  {scalping_cfg.tp1_percent*100:.2f}%")
     print(f"  TP2:                  {scalping_cfg.tp2_percent*100:.2f}%")
     print(f"  SL:                   {scalping_cfg.fixed_sl_percent*100:.2f}%")
@@ -205,11 +204,11 @@ def main():
     print(f"  Risk/Trade (Kelly):   {scalping_cfg.risk_per_trade*100:.2f}%")
 
     if result.metrics:
-        print(f"\nPerformance Metrics:")
+        print("\nPerformance Metrics:")
         print(format_metrics(result.metrics))
 
     if result.trades:
-        print(f"\n\nRecent Trades (last 10):")
+        print("\n\nRecent Trades (last 10):")
         print("─" * 80)
         for trade in result.trades[-10:]:
             direction_str = trade['direction'] if isinstance(trade['direction'], str) else trade['direction'].value
@@ -226,7 +225,7 @@ def main():
                   f"PnL: ${trade['pnl_usd']:+.2f} ({trade.get('pnl_percent', 0):+.1f}%) | "
                   f"{trade['exit_reason']}{liq_str}{margin_str}")
     else:
-        print(f"\n❌ No completed trades during backtest.")
+        print("\n❌ No completed trades during backtest.")
 
     if result.total_liquidations > 0:
         print(f"\n⚠️  LIQUIDATIONS: {result.total_liquidations} trade(s) liquidated!")

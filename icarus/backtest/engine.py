@@ -18,9 +18,8 @@ import logging
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
+from typing import Optional
 
-import numpy as np
 
 from icarus.config.models import ScalpingConfig
 from icarus.core.types import (
@@ -29,7 +28,6 @@ from icarus.core.types import (
     MarketSnapshot,
     MicroStructure,
     TradeAction,
-    TradingSignal,
 )
 from icarus.signal.engine import ScalpingSignalEngine
 

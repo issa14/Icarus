@@ -1,6 +1,5 @@
 """Tests unitaires pour icarus.backtest.metrics — compute_metrics."""
 
-import pytest
 
 from icarus.backtest.metrics import compute_metrics
 

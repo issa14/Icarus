@@ -1,0 +1,9 @@
+# Jeu de règles figé : les défauts de ruff changent d'une version à l'autre et
+# feraient échouer la CI sans qu'une ligne de code ait bougé.
+target-version = "py311"
+line-length = 120
+extend-exclude = ["scalper_env"]
+
+[lint]
+select = ["E4", "E7", "E9", "F"]
+ignore = ["E402", "E741"]

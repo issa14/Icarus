@@ -2,7 +2,6 @@
 
 import time
 
-import pytest
 
 from icarus.core.types import (
     Direction,
