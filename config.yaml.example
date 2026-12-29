@@ -45,6 +45,9 @@ scalping:
   min_atr_percent: 0.0015
   max_atr_percent: 0.015          # Élargi pour 5m
   spread_max_percent: 0.0005
+  choppiness_max: 61.8            # Rejette si marché en range (Choppiness index)
+  ranging_score_max: 0.75         # Rejette si marché trop rangeant (market_state)
+  enable_hour_filter: true        # Rejette les heures creuses (0h-6h UTC)
 
   # ── Gestion du risque ──
   risk_per_trade: 0.0025          # 0.25% du capital

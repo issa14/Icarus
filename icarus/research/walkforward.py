@@ -344,6 +344,14 @@ def run_walkforward(
     indexed_grid = [{**p, "__index__": i} for i, p in enumerate(grid)]
     base_dict = base_config.model_dump()
 
+    # Une combinaison invalide est écartée, mais jamais en silence : une borne
+    # Pydantic mal réglée a déjà amputé une grille d'un tiers sans que rien ne
+    # le signale.
+    rejected = sum(1 for p in indexed_grid if _apply_params(base_dict, p) is None)
+    if rejected:
+        logger.warning("   %s — %d/%d combinaisons rejetées par la validation",
+                       symbol, rejected, len(indexed_grid))
+
     logger.info(
         "Walk-forward %s — %d fenêtres × %d combinaisons (%d/%d/%d jours)",
         symbol, len(windows), len(indexed_grid),
@@ -397,9 +405,13 @@ def run_walkforward(
         config = _apply_params(base_dict, best_params)
         test_trades = run_slice(config, candles, symbol, w.test_start, w.test_end)
         # Les identifiants d'entrée sont relatifs à chaque run : on les préfixe
-        # par la fenêtre pour que la concaténation ne fusionne pas deux entrées.
+        # par le symbole et la fenêtre pour que la concaténation ne fusionne pas
+        # deux entrées.  Le symbole est indispensable ici : plusieurs paires
+        # partagent les mêmes indices de fenêtre (0 à N-1), donc sans lui deux
+        # entrées sans rapport de paires différentes peuvent porter le même id
+        # et se faire fusionner par erreur au moment de l'agrégation portefeuille.
         for t in test_trades:
-            t["entry_id"] = f"w{w.index}-{t['entry_id']}"
+            t["entry_id"] = f"{symbol}-w{w.index}-{t['entry_id']}"
             t["window"] = w.index
             t["symbol"] = symbol
 

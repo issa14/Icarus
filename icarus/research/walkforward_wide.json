@@ -1,0 +1,1586 @@
+[
+  {
+    "symbol": "SOL/USDT",
+    "summary": {
+      "total_trades": 255,
+      "wins": 101,
+      "losses": 154,
+      "win_rate": 39.6,
+      "total_pnl_usd": -20.768,
+      "total_return_pct": -20.77,
+      "avg_win_usd": 0.2415,
+      "avg_loss_usd": -0.2932,
+      "payoff_ratio": 0.82,
+      "profit_factor": 0.54,
+      "expectancy_usd": -0.0814,
+      "max_drawdown_pct": -21.93,
+      "max_drawdown_usd": -22.217,
+      "sharpe_ratio": -4.87,
+      "calmar_ratio": -0.95,
+      "kelly_optimal": -0.34,
+      "max_consec_wins": 7,
+      "max_consec_losses": 14,
+      "trades_per_day": 0.9,
+      "duration_days": 287.8,
+      "final_balance": 79.232,
+      "entries_total": 197,
+      "entries_per_day": 0.68,
+      "win_rate_per_entry": 25.4,
+      "profit_factor_per_entry": 0.5,
+      "payoff_per_entry": 1.47,
+      "long_entries": 107,
+      "long_win_rate": 28.0,
+      "long_pnl_usd": -9.696,
+      "long_profit_factor": 0.56,
+      "short_entries": 90,
+      "short_win_rate": 22.2,
+      "short_pnl_usd": -11.072,
+      "short_profit_factor": 0.43,
+      "positive_window_ratio": 0.2,
+      "windows_total": 10,
+      "windows_traded": 10,
+      "windows_positive": 2
+    },
+    "passed": false,
+    "failures": [
+      "Échantillon suffisant",
+      "Rentable net de frais",
+      "Robuste dans le temps",
+      "Drawdown supportable",
+      "Longs profitables",
+      "Shorts profitables"
+    ],
+    "windows": [
+      {
+        "index": 0,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.016,
+          "fixed_sl_percent": 0.004,
+          "threshold_base": 55.0,
+          "min_confluences": 3
+        },
+        "entries": 33,
+        "pnl": -1.79402
+      },
+      {
+        "index": 1,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.02,
+          "fixed_sl_percent": 0.004,
+          "threshold_base": 55.0,
+          "min_confluences": 3
+        },
+        "entries": 35,
+        "pnl": -6.30988
+      },
+      {
+        "index": 2,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.02,
+          "fixed_sl_percent": 0.008,
+          "threshold_base": 60.0,
+          "min_confluences": 1
+        },
+        "entries": 14,
+        "pnl": 0.6853200000000002
+      },
+      {
+        "index": 3,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.013,
+          "fixed_sl_percent": 0.008,
+          "threshold_base": 60.0,
+          "min_confluences": 1
+        },
+        "entries": 15,
+        "pnl": -2.131557
+      },
+      {
+        "index": 4,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.013,
+          "fixed_sl_percent": 0.008,
+          "threshold_base": 55.0,
+          "min_confluences": 1
+        },
+        "entries": 33,
+        "pnl": -1.411011
+      },
+      {
+        "index": 5,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.02,
+          "fixed_sl_percent": 0.008,
+          "threshold_base": 60.0,
+          "min_confluences": 1
+        },
+        "entries": 24,
+        "pnl": -3.126156
+      },
+      {
+        "index": 6,
+        "params": {
+          "tp1_percent": 0.008,
+          "tp2_percent": 0.016,
+          "fixed_sl_percent": 0.0032,
+          "threshold_base": 65.0,
+          "min_confluences": 3
+        },
+        "entries": 8,
+        "pnl": 0.03307099999999996
+      },
+      {
+        "index": 7,
+        "params": {
+          "tp1_percent": 0.004,
+          "tp2_percent": 0.0052,
+          "fixed_sl_percent": 0.0016,
+          "threshold_base": 65.0,
+          "min_confluences": 3
+        },
+        "entries": 6,
+        "pnl": -1.302553
+      },
+      {
+        "index": 8,
+        "params": {
+          "tp1_percent": 0.006,
+          "tp2_percent": 0.0096,
+          "fixed_sl_percent": 0.0024,
+          "threshold_base": 60.0,
+          "min_confluences": 3
+        },
+        "entries": 25,
+        "pnl": -4.974935
+      },
+      {
+        "index": 9,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.013,
+          "fixed_sl_percent": 0.006,
+          "threshold_base": 70.0,
+          "min_confluences": 1
+        },
+        "entries": 4,
+        "pnl": -0.43629699999999993
+      }
+    ]
+  },
+  {
+    "symbol": "DOGE/USDT",
+    "summary": {
+      "total_trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "win_rate": 0.0,
+      "total_pnl_usd": 0.0,
+      "total_return_pct": 0.0,
+      "avg_win_usd": 0.0,
+      "avg_loss_usd": 0.0,
+      "payoff_ratio": 0.0,
+      "profit_factor": 0.0,
+      "expectancy_usd": 0.0,
+      "max_drawdown_pct": 0.0,
+      "max_drawdown_usd": 0.0,
+      "sharpe_ratio": 0.0,
+      "calmar_ratio": 0.0,
+      "kelly_optimal": 0.0,
+      "max_consec_wins": 0,
+      "max_consec_losses": 0,
+      "trades_per_day": 0.0,
+      "duration_days": 0.0,
+      "final_balance": 100.0,
+      "positive_window_ratio": 0.0,
+      "windows_total": 1,
+      "windows_traded": 0,
+      "windows_positive": 0
+    },
+    "passed": false,
+    "failures": [
+      "Échantillon suffisant",
+      "Rentable net de frais",
+      "Robuste dans le temps",
+      "Longs profitables",
+      "Shorts profitables"
+    ],
+    "windows": [
+      {
+        "index": 0,
+        "params": {
+          "tp1_percent": 0.008,
+          "tp2_percent": 0.0104,
+          "fixed_sl_percent": 0.0064,
+          "threshold_base": 60.0,
+          "min_confluences": 1
+        },
+        "entries": 0,
+        "pnl": 0
+      }
+    ]
+  },
+  {
+    "symbol": "SUI/USDT",
+    "summary": {
+      "total_trades": 188,
+      "wins": 76,
+      "losses": 112,
+      "win_rate": 40.4,
+      "total_pnl_usd": -7.046,
+      "total_return_pct": -7.05,
+      "avg_win_usd": 0.1243,
+      "avg_loss_usd": -0.1473,
+      "payoff_ratio": 0.84,
+      "profit_factor": 0.57,
+      "expectancy_usd": -0.0375,
+      "max_drawdown_pct": -7.82,
+      "max_drawdown_usd": -7.849,
+      "sharpe_ratio": -2.93,
+      "calmar_ratio": -0.9,
+      "kelly_optimal": -0.3,
+      "max_consec_wins": 6,
+      "max_consec_losses": 21,
+      "trades_per_day": 0.6,
+      "duration_days": 297.0,
+      "final_balance": 92.954,
+      "entries_total": 117,
+      "entries_per_day": 0.39,
+      "win_rate_per_entry": 37.6,
+      "profit_factor_per_entry": 0.56,
+      "payoff_per_entry": 0.93,
+      "long_entries": 59,
+      "long_win_rate": 27.1,
+      "long_pnl_usd": -6.469,
+      "long_profit_factor": 0.3,
+      "short_entries": 58,
+      "short_win_rate": 48.3,
+      "short_pnl_usd": -0.577,
+      "short_profit_factor": 0.91,
+      "positive_window_ratio": 0.1,
+      "windows_total": 10,
+      "windows_traded": 10,
+      "windows_positive": 1
+    },
+    "passed": false,
+    "failures": [
+      "Échantillon suffisant",
+      "Rentable net de frais",
+      "Robuste dans le temps",
+      "Longs profitables",
+      "Shorts profitables"
+    ],
+    "windows": [
+      {
+        "index": 0,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.02,
+          "fixed_sl_percent": 0.004,
+          "threshold_base": 60.0,
+          "min_confluences": 1
+        },
+        "entries": 17,
+        "pnl": -2.210096
+      },
+      {
+        "index": 1,
+        "params": {
+          "tp1_percent": 0.003,
+          "tp2_percent": 0.0048,
+          "fixed_sl_percent": 0.0012,
+          "threshold_base": 60.0,
+          "min_confluences": 1
+        },
+        "entries": 3,
+        "pnl": -0.092768
+      },
+      {
+        "index": 2,
+        "params": {
+          "tp1_percent": 0.004,
+          "tp2_percent": 0.0052,
+          "fixed_sl_percent": 0.0016,
+          "threshold_base": 60.0,
+          "min_confluences": 3
+        },
+        "entries": 7,
+        "pnl": -0.318835
+      },
+      {
+        "index": 3,
+        "params": {
+          "tp1_percent": 0.006,
+          "tp2_percent": 0.0078,
+          "fixed_sl_percent": 0.0024,
+          "threshold_base": 60.0,
+          "min_confluences": 1
+        },
+        "entries": 11,
+        "pnl": -1.190755
+      },
+      {
+        "index": 4,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.013,
+          "fixed_sl_percent": 0.008,
+          "threshold_base": 60.0,
+          "min_confluences": 1
+        },
+        "entries": 12,
+        "pnl": -1.075881
+      },
+      {
+        "index": 5,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.013,
+          "fixed_sl_percent": 0.006,
+          "threshold_base": 60.0,
+          "min_confluences": 1
+        },
+        "entries": 19,
+        "pnl": -0.638371
+      },
+      {
+        "index": 6,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.013,
+          "fixed_sl_percent": 0.006,
+          "threshold_base": 65.0,
+          "min_confluences": 1
+        },
+        "entries": 3,
+        "pnl": -0.809956
+      },
+      {
+        "index": 7,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.013,
+          "fixed_sl_percent": 0.006,
+          "threshold_base": 65.0,
+          "min_confluences": 1
+        },
+        "entries": 4,
+        "pnl": -0.569996
+      },
+      {
+        "index": 8,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.013,
+          "fixed_sl_percent": 0.008,
+          "threshold_base": 60.0,
+          "min_confluences": 1
+        },
+        "entries": 15,
+        "pnl": -0.27619
+      },
+      {
+        "index": 9,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.013,
+          "fixed_sl_percent": 0.008,
+          "threshold_base": 55.0,
+          "min_confluences": 3
+        },
+        "entries": 26,
+        "pnl": 0.13680999999999996
+      }
+    ]
+  },
+  {
+    "symbol": "BTC/USDT",
+    "summary": {
+      "total_trades": 174,
+      "wins": 66,
+      "losses": 108,
+      "win_rate": 37.9,
+      "total_pnl_usd": -20.366,
+      "total_return_pct": -20.37,
+      "avg_win_usd": 0.2416,
+      "avg_loss_usd": -0.3362,
+      "payoff_ratio": 0.72,
+      "profit_factor": 0.44,
+      "expectancy_usd": -0.117,
+      "max_drawdown_pct": -20.68,
+      "max_drawdown_usd": -20.747,
+      "sharpe_ratio": -5.21,
+      "calmar_ratio": -0.98,
+      "kelly_optimal": -0.48,
+      "max_consec_wins": 4,
+      "max_consec_losses": 11,
+      "trades_per_day": 0.6,
+      "duration_days": 271.0,
+      "final_balance": 79.634,
+      "entries_total": 136,
+      "entries_per_day": 0.5,
+      "win_rate_per_entry": 23.5,
+      "profit_factor_per_entry": 0.39,
+      "payoff_per_entry": 1.28,
+      "long_entries": 88,
+      "long_win_rate": 20.5,
+      "long_pnl_usd": -16.096,
+      "long_profit_factor": 0.29,
+      "short_entries": 48,
+      "short_win_rate": 29.2,
+      "short_pnl_usd": -4.27,
+      "short_profit_factor": 0.61,
+      "positive_window_ratio": 0.0,
+      "windows_total": 10,
+      "windows_traded": 10,
+      "windows_positive": 0
+    },
+    "passed": false,
+    "failures": [
+      "Échantillon suffisant",
+      "Rentable net de frais",
+      "Robuste dans le temps",
+      "Drawdown supportable",
+      "Longs profitables",
+      "Shorts profitables"
+    ],
+    "windows": [
+      {
+        "index": 0,
+        "params": {
+          "tp1_percent": 0.005,
+          "tp2_percent": 0.0065,
+          "fixed_sl_percent": 0.002,
+          "threshold_base": 60.0,
+          "min_confluences": 3
+        },
+        "entries": 26,
+        "pnl": -4.54955
+      },
+      {
+        "index": 1,
+        "params": {
+          "tp1_percent": 0.003,
+          "tp2_percent": 0.0039,
+          "fixed_sl_percent": 0.0012,
+          "threshold_base": 65.0,
+          "min_confluences": 1
+        },
+        "entries": 4,
+        "pnl": -0.7357640000000001
+      },
+      {
+        "index": 2,
+        "params": {
+          "tp1_percent": 0.003,
+          "tp2_percent": 0.0039,
+          "fixed_sl_percent": 0.0012,
+          "threshold_base": 65.0,
+          "min_confluences": 1
+        },
+        "entries": 6,
+        "pnl": -1.245092
+      },
+      {
+        "index": 3,
+        "params": {
+          "tp1_percent": 0.003,
+          "tp2_percent": 0.0048,
+          "fixed_sl_percent": 0.0018,
+          "threshold_base": 65.0,
+          "min_confluences": 1
+        },
+        "entries": 5,
+        "pnl": -1.791754
+      },
+      {
+        "index": 4,
+        "params": {
+          "tp1_percent": 0.004,
+          "tp2_percent": 0.0052,
+          "fixed_sl_percent": 0.0032,
+          "threshold_base": 55.0,
+          "min_confluences": 3
+        },
+        "entries": 44,
+        "pnl": -5.806473
+      },
+      {
+        "index": 5,
+        "params": {
+          "tp1_percent": 0.008,
+          "tp2_percent": 0.016,
+          "fixed_sl_percent": 0.0032,
+          "threshold_base": 65.0,
+          "min_confluences": 1
+        },
+        "entries": 10,
+        "pnl": -1.00347
+      },
+      {
+        "index": 6,
+        "params": {
+          "tp1_percent": 0.003,
+          "tp2_percent": 0.0048,
+          "fixed_sl_percent": 0.0012,
+          "threshold_base": 65.0,
+          "min_confluences": 1
+        },
+        "entries": 9,
+        "pnl": -2.419692
+      },
+      {
+        "index": 7,
+        "params": {
+          "tp1_percent": 0.006,
+          "tp2_percent": 0.0096,
+          "fixed_sl_percent": 0.0024,
+          "threshold_base": 60.0,
+          "min_confluences": 1
+        },
+        "entries": 23,
+        "pnl": -1.970393
+      },
+      {
+        "index": 8,
+        "params": {
+          "tp1_percent": 0.008,
+          "tp2_percent": 0.0128,
+          "fixed_sl_percent": 0.0032,
+          "threshold_base": 65.0,
+          "min_confluences": 1
+        },
+        "entries": 8,
+        "pnl": -0.5310900000000001
+      },
+      {
+        "index": 9,
+        "params": {
+          "tp1_percent": 0.004,
+          "tp2_percent": 0.0052,
+          "fixed_sl_percent": 0.0032,
+          "threshold_base": 70.0,
+          "min_confluences": 1
+        },
+        "entries": 1,
+        "pnl": -0.312657
+      }
+    ]
+  },
+  {
+    "symbol": "ETH/USDT",
+    "summary": {
+      "total_trades": 183,
+      "wins": 92,
+      "losses": 91,
+      "win_rate": 50.3,
+      "total_pnl_usd": -10.089,
+      "total_return_pct": -10.09,
+      "avg_win_usd": 0.2019,
+      "avg_loss_usd": -0.315,
+      "payoff_ratio": 0.64,
+      "profit_factor": 0.65,
+      "expectancy_usd": -0.0551,
+      "max_drawdown_pct": -10.09,
+      "max_drawdown_usd": -10.089,
+      "sharpe_ratio": -2.72,
+      "calmar_ratio": -1.0,
+      "kelly_optimal": -0.27,
+      "max_consec_wins": 9,
+      "max_consec_losses": 14,
+      "trades_per_day": 0.6,
+      "duration_days": 292.1,
+      "final_balance": 89.911,
+      "entries_total": 130,
+      "entries_per_day": 0.45,
+      "win_rate_per_entry": 30.8,
+      "profit_factor_per_entry": 0.6,
+      "payoff_per_entry": 1.35,
+      "long_entries": 72,
+      "long_win_rate": 26.4,
+      "long_pnl_usd": -6.683,
+      "long_profit_factor": 0.54,
+      "short_entries": 58,
+      "short_win_rate": 36.2,
+      "short_pnl_usd": -3.407,
+      "short_profit_factor": 0.68,
+      "positive_window_ratio": 0.2,
+      "windows_total": 10,
+      "windows_traded": 10,
+      "windows_positive": 2
+    },
+    "passed": false,
+    "failures": [
+      "Échantillon suffisant",
+      "Rentable net de frais",
+      "Robuste dans le temps",
+      "Longs profitables",
+      "Shorts profitables"
+    ],
+    "windows": [
+      {
+        "index": 0,
+        "params": {
+          "tp1_percent": 0.008,
+          "tp2_percent": 0.0104,
+          "fixed_sl_percent": 0.0048,
+          "threshold_base": 65.0,
+          "min_confluences": 1
+        },
+        "entries": 9,
+        "pnl": -1.906455
+      },
+      {
+        "index": 1,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.013,
+          "fixed_sl_percent": 0.006,
+          "threshold_base": 60.0,
+          "min_confluences": 1
+        },
+        "entries": 26,
+        "pnl": -4.202767
+      },
+      {
+        "index": 2,
+        "params": {
+          "tp1_percent": 0.006,
+          "tp2_percent": 0.0078,
+          "fixed_sl_percent": 0.0048,
+          "threshold_base": 60.0,
+          "min_confluences": 1
+        },
+        "entries": 23,
+        "pnl": 0.436855
+      },
+      {
+        "index": 3,
+        "params": {
+          "tp1_percent": 0.004,
+          "tp2_percent": 0.0052,
+          "fixed_sl_percent": 0.0016,
+          "threshold_base": 60.0,
+          "min_confluences": 3
+        },
+        "entries": 24,
+        "pnl": -2.011519
+      },
+      {
+        "index": 4,
+        "params": {
+          "tp1_percent": 0.004,
+          "tp2_percent": 0.0052,
+          "fixed_sl_percent": 0.0016,
+          "threshold_base": 65.0,
+          "min_confluences": 1
+        },
+        "entries": 8,
+        "pnl": 0.485644
+      },
+      {
+        "index": 5,
+        "params": {
+          "tp1_percent": 0.003,
+          "tp2_percent": 0.0039,
+          "fixed_sl_percent": 0.0024,
+          "threshold_base": 65.0,
+          "min_confluences": 1
+        },
+        "entries": 16,
+        "pnl": -1.040637
+      },
+      {
+        "index": 6,
+        "params": {
+          "tp1_percent": 0.004,
+          "tp2_percent": 0.0052,
+          "fixed_sl_percent": 0.0024,
+          "threshold_base": 70.0,
+          "min_confluences": 1
+        },
+        "entries": 5,
+        "pnl": -0.026188999999999962
+      },
+      {
+        "index": 7,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.013,
+          "fixed_sl_percent": 0.008,
+          "threshold_base": 70.0,
+          "min_confluences": 1
+        },
+        "entries": 4,
+        "pnl": -0.10774599999999998
+      },
+      {
+        "index": 8,
+        "params": {
+          "tp1_percent": 0.005,
+          "tp2_percent": 0.0065,
+          "fixed_sl_percent": 0.002,
+          "threshold_base": 65.0,
+          "min_confluences": 1
+        },
+        "entries": 8,
+        "pnl": -0.941908
+      },
+      {
+        "index": 9,
+        "params": {
+          "tp1_percent": 0.004,
+          "tp2_percent": 0.0064,
+          "fixed_sl_percent": 0.0032,
+          "threshold_base": 65.0,
+          "min_confluences": 1
+        },
+        "entries": 7,
+        "pnl": -0.7745979999999999
+      }
+    ]
+  },
+  {
+    "symbol": "HYPE/USDT",
+    "summary": {
+      "total_trades": 352,
+      "wins": 142,
+      "losses": 210,
+      "win_rate": 40.3,
+      "total_pnl_usd": -28.787,
+      "total_return_pct": -28.79,
+      "avg_win_usd": 0.2586,
+      "avg_loss_usd": -0.3119,
+      "payoff_ratio": 0.83,
+      "profit_factor": 0.56,
+      "expectancy_usd": -0.0818,
+      "max_drawdown_pct": -28.79,
+      "max_drawdown_usd": -28.787,
+      "sharpe_ratio": -5.21,
+      "calmar_ratio": -1.0,
+      "kelly_optimal": -0.32,
+      "max_consec_wins": 4,
+      "max_consec_losses": 11,
+      "trades_per_day": 1.2,
+      "duration_days": 298.8,
+      "final_balance": 71.213,
+      "entries_total": 269,
+      "entries_per_day": 0.9,
+      "win_rate_per_entry": 25.3,
+      "profit_factor_per_entry": 0.51,
+      "payoff_per_entry": 1.5,
+      "long_entries": 149,
+      "long_win_rate": 21.5,
+      "long_pnl_usd": -20.958,
+      "long_profit_factor": 0.4,
+      "short_entries": 120,
+      "short_win_rate": 30.0,
+      "short_pnl_usd": -7.829,
+      "short_profit_factor": 0.67,
+      "positive_window_ratio": 0.0,
+      "windows_total": 10,
+      "windows_traded": 10,
+      "windows_positive": 0
+    },
+    "passed": false,
+    "failures": [
+      "Échantillon suffisant",
+      "Rentable net de frais",
+      "Robuste dans le temps",
+      "Drawdown supportable",
+      "Longs profitables",
+      "Shorts profitables"
+    ],
+    "windows": [
+      {
+        "index": 0,
+        "params": {
+          "tp1_percent": 0.005,
+          "tp2_percent": 0.008,
+          "fixed_sl_percent": 0.002,
+          "threshold_base": 55.0,
+          "min_confluences": 3
+        },
+        "entries": 26,
+        "pnl": -6.164745
+      },
+      {
+        "index": 1,
+        "params": {
+          "tp1_percent": 0.004,
+          "tp2_percent": 0.0064,
+          "fixed_sl_percent": 0.0016,
+          "threshold_base": 60.0,
+          "min_confluences": 1
+        },
+        "entries": 17,
+        "pnl": -3.125331
+      },
+      {
+        "index": 2,
+        "params": {
+          "tp1_percent": 0.005,
+          "tp2_percent": 0.0065,
+          "fixed_sl_percent": 0.002,
+          "threshold_base": 60.0,
+          "min_confluences": 3
+        },
+        "entries": 16,
+        "pnl": -0.6954800000000002
+      },
+      {
+        "index": 3,
+        "params": {
+          "tp1_percent": 0.006,
+          "tp2_percent": 0.012,
+          "fixed_sl_percent": 0.0024,
+          "threshold_base": 60.0,
+          "min_confluences": 3
+        },
+        "entries": 10,
+        "pnl": -1.4723259999999998
+      },
+      {
+        "index": 4,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.016,
+          "fixed_sl_percent": 0.006,
+          "threshold_base": 55.0,
+          "min_confluences": 3
+        },
+        "entries": 37,
+        "pnl": -2.000455
+      },
+      {
+        "index": 5,
+        "params": {
+          "tp1_percent": 0.003,
+          "tp2_percent": 0.006,
+          "fixed_sl_percent": 0.0012,
+          "threshold_base": 60.0,
+          "min_confluences": 1
+        },
+        "entries": 19,
+        "pnl": -3.48236
+      },
+      {
+        "index": 6,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.013,
+          "fixed_sl_percent": 0.006,
+          "threshold_base": 55.0,
+          "min_confluences": 3
+        },
+        "entries": 39,
+        "pnl": -1.2109389999999998
+      },
+      {
+        "index": 7,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.013,
+          "fixed_sl_percent": 0.006,
+          "threshold_base": 55.0,
+          "min_confluences": 1
+        },
+        "entries": 26,
+        "pnl": -3.772571
+      },
+      {
+        "index": 8,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.013,
+          "fixed_sl_percent": 0.006,
+          "threshold_base": 55.0,
+          "min_confluences": 1
+        },
+        "entries": 41,
+        "pnl": -3.344994
+      },
+      {
+        "index": 9,
+        "params": {
+          "tp1_percent": 0.008,
+          "tp2_percent": 0.0104,
+          "fixed_sl_percent": 0.0032,
+          "threshold_base": 55.0,
+          "min_confluences": 3
+        },
+        "entries": 38,
+        "pnl": -3.517604
+      }
+    ]
+  },
+  {
+    "symbol": "PORTEFEUILLE",
+    "summary": {
+      "total_trades": 1152,
+      "wins": 477,
+      "losses": 675,
+      "win_rate": 41.4,
+      "total_pnl_usd": -87.056,
+      "total_return_pct": -14.51,
+      "avg_win_usd": 0.2203,
+      "avg_loss_usd": -0.2846,
+      "payoff_ratio": 0.77,
+      "profit_factor": 0.55,
+      "expectancy_usd": -0.0756,
+      "max_drawdown_pct": -14.59,
+      "max_drawdown_usd": -87.59,
+      "sharpe_ratio": -9.59,
+      "calmar_ratio": -0.99,
+      "kelly_optimal": -0.34,
+      "max_consec_wins": 10,
+      "max_consec_losses": 21,
+      "trades_per_day": 3.9,
+      "duration_days": 298.8,
+      "final_balance": 512.944,
+      "entries_total": 408,
+      "entries_per_day": 1.37,
+      "win_rate_per_entry": 27.2,
+      "profit_factor_per_entry": 0.35,
+      "payoff_per_entry": 0.93,
+      "long_entries": 225,
+      "long_win_rate": 24.0,
+      "long_pnl_usd": -54.227,
+      "long_profit_factor": 0.29,
+      "short_entries": 183,
+      "short_win_rate": 31.1,
+      "short_pnl_usd": -32.829,
+      "short_profit_factor": 0.43,
+      "positive_window_ratio": 0.1,
+      "windows_total": 51,
+      "windows_traded": 50,
+      "windows_positive": 5
+    },
+    "passed": false,
+    "failures": [
+      "Rentable net de frais",
+      "Robuste dans le temps",
+      "Longs profitables",
+      "Shorts profitables"
+    ],
+    "windows": [
+      {
+        "index": 0,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.016,
+          "fixed_sl_percent": 0.004,
+          "threshold_base": 55.0,
+          "min_confluences": 3
+        },
+        "entries": 33,
+        "pnl": -1.79402
+      },
+      {
+        "index": 1,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.02,
+          "fixed_sl_percent": 0.004,
+          "threshold_base": 55.0,
+          "min_confluences": 3
+        },
+        "entries": 35,
+        "pnl": -6.30988
+      },
+      {
+        "index": 2,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.02,
+          "fixed_sl_percent": 0.008,
+          "threshold_base": 60.0,
+          "min_confluences": 1
+        },
+        "entries": 14,
+        "pnl": 0.6853200000000002
+      },
+      {
+        "index": 3,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.013,
+          "fixed_sl_percent": 0.008,
+          "threshold_base": 60.0,
+          "min_confluences": 1
+        },
+        "entries": 15,
+        "pnl": -2.131557
+      },
+      {
+        "index": 4,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.013,
+          "fixed_sl_percent": 0.008,
+          "threshold_base": 55.0,
+          "min_confluences": 1
+        },
+        "entries": 33,
+        "pnl": -1.411011
+      },
+      {
+        "index": 5,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.02,
+          "fixed_sl_percent": 0.008,
+          "threshold_base": 60.0,
+          "min_confluences": 1
+        },
+        "entries": 24,
+        "pnl": -3.126156
+      },
+      {
+        "index": 6,
+        "params": {
+          "tp1_percent": 0.008,
+          "tp2_percent": 0.016,
+          "fixed_sl_percent": 0.0032,
+          "threshold_base": 65.0,
+          "min_confluences": 3
+        },
+        "entries": 8,
+        "pnl": 0.03307099999999996
+      },
+      {
+        "index": 7,
+        "params": {
+          "tp1_percent": 0.004,
+          "tp2_percent": 0.0052,
+          "fixed_sl_percent": 0.0016,
+          "threshold_base": 65.0,
+          "min_confluences": 3
+        },
+        "entries": 6,
+        "pnl": -1.302553
+      },
+      {
+        "index": 8,
+        "params": {
+          "tp1_percent": 0.006,
+          "tp2_percent": 0.0096,
+          "fixed_sl_percent": 0.0024,
+          "threshold_base": 60.0,
+          "min_confluences": 3
+        },
+        "entries": 25,
+        "pnl": -4.974935
+      },
+      {
+        "index": 9,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.013,
+          "fixed_sl_percent": 0.006,
+          "threshold_base": 70.0,
+          "min_confluences": 1
+        },
+        "entries": 4,
+        "pnl": -0.43629699999999993
+      },
+      {
+        "index": 0,
+        "params": {
+          "tp1_percent": 0.008,
+          "tp2_percent": 0.0104,
+          "fixed_sl_percent": 0.0064,
+          "threshold_base": 60.0,
+          "min_confluences": 1
+        },
+        "entries": 0,
+        "pnl": 0
+      },
+      {
+        "index": 0,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.02,
+          "fixed_sl_percent": 0.004,
+          "threshold_base": 60.0,
+          "min_confluences": 1
+        },
+        "entries": 17,
+        "pnl": -2.210096
+      },
+      {
+        "index": 1,
+        "params": {
+          "tp1_percent": 0.003,
+          "tp2_percent": 0.0048,
+          "fixed_sl_percent": 0.0012,
+          "threshold_base": 60.0,
+          "min_confluences": 1
+        },
+        "entries": 3,
+        "pnl": -0.092768
+      },
+      {
+        "index": 2,
+        "params": {
+          "tp1_percent": 0.004,
+          "tp2_percent": 0.0052,
+          "fixed_sl_percent": 0.0016,
+          "threshold_base": 60.0,
+          "min_confluences": 3
+        },
+        "entries": 7,
+        "pnl": -0.318835
+      },
+      {
+        "index": 3,
+        "params": {
+          "tp1_percent": 0.006,
+          "tp2_percent": 0.0078,
+          "fixed_sl_percent": 0.0024,
+          "threshold_base": 60.0,
+          "min_confluences": 1
+        },
+        "entries": 11,
+        "pnl": -1.190755
+      },
+      {
+        "index": 4,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.013,
+          "fixed_sl_percent": 0.008,
+          "threshold_base": 60.0,
+          "min_confluences": 1
+        },
+        "entries": 12,
+        "pnl": -1.075881
+      },
+      {
+        "index": 5,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.013,
+          "fixed_sl_percent": 0.006,
+          "threshold_base": 60.0,
+          "min_confluences": 1
+        },
+        "entries": 19,
+        "pnl": -0.638371
+      },
+      {
+        "index": 6,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.013,
+          "fixed_sl_percent": 0.006,
+          "threshold_base": 65.0,
+          "min_confluences": 1
+        },
+        "entries": 3,
+        "pnl": -0.809956
+      },
+      {
+        "index": 7,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.013,
+          "fixed_sl_percent": 0.006,
+          "threshold_base": 65.0,
+          "min_confluences": 1
+        },
+        "entries": 4,
+        "pnl": -0.569996
+      },
+      {
+        "index": 8,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.013,
+          "fixed_sl_percent": 0.008,
+          "threshold_base": 60.0,
+          "min_confluences": 1
+        },
+        "entries": 15,
+        "pnl": -0.27619
+      },
+      {
+        "index": 9,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.013,
+          "fixed_sl_percent": 0.008,
+          "threshold_base": 55.0,
+          "min_confluences": 3
+        },
+        "entries": 26,
+        "pnl": 0.13680999999999996
+      },
+      {
+        "index": 0,
+        "params": {
+          "tp1_percent": 0.005,
+          "tp2_percent": 0.0065,
+          "fixed_sl_percent": 0.002,
+          "threshold_base": 60.0,
+          "min_confluences": 3
+        },
+        "entries": 26,
+        "pnl": -4.54955
+      },
+      {
+        "index": 1,
+        "params": {
+          "tp1_percent": 0.003,
+          "tp2_percent": 0.0039,
+          "fixed_sl_percent": 0.0012,
+          "threshold_base": 65.0,
+          "min_confluences": 1
+        },
+        "entries": 4,
+        "pnl": -0.7357640000000001
+      },
+      {
+        "index": 2,
+        "params": {
+          "tp1_percent": 0.003,
+          "tp2_percent": 0.0039,
+          "fixed_sl_percent": 0.0012,
+          "threshold_base": 65.0,
+          "min_confluences": 1
+        },
+        "entries": 6,
+        "pnl": -1.245092
+      },
+      {
+        "index": 3,
+        "params": {
+          "tp1_percent": 0.003,
+          "tp2_percent": 0.0048,
+          "fixed_sl_percent": 0.0018,
+          "threshold_base": 65.0,
+          "min_confluences": 1
+        },
+        "entries": 5,
+        "pnl": -1.791754
+      },
+      {
+        "index": 4,
+        "params": {
+          "tp1_percent": 0.004,
+          "tp2_percent": 0.0052,
+          "fixed_sl_percent": 0.0032,
+          "threshold_base": 55.0,
+          "min_confluences": 3
+        },
+        "entries": 44,
+        "pnl": -5.806473
+      },
+      {
+        "index": 5,
+        "params": {
+          "tp1_percent": 0.008,
+          "tp2_percent": 0.016,
+          "fixed_sl_percent": 0.0032,
+          "threshold_base": 65.0,
+          "min_confluences": 1
+        },
+        "entries": 10,
+        "pnl": -1.00347
+      },
+      {
+        "index": 6,
+        "params": {
+          "tp1_percent": 0.003,
+          "tp2_percent": 0.0048,
+          "fixed_sl_percent": 0.0012,
+          "threshold_base": 65.0,
+          "min_confluences": 1
+        },
+        "entries": 9,
+        "pnl": -2.419692
+      },
+      {
+        "index": 7,
+        "params": {
+          "tp1_percent": 0.006,
+          "tp2_percent": 0.0096,
+          "fixed_sl_percent": 0.0024,
+          "threshold_base": 60.0,
+          "min_confluences": 1
+        },
+        "entries": 23,
+        "pnl": -1.970393
+      },
+      {
+        "index": 8,
+        "params": {
+          "tp1_percent": 0.008,
+          "tp2_percent": 0.0128,
+          "fixed_sl_percent": 0.0032,
+          "threshold_base": 65.0,
+          "min_confluences": 1
+        },
+        "entries": 8,
+        "pnl": -0.5310900000000001
+      },
+      {
+        "index": 9,
+        "params": {
+          "tp1_percent": 0.004,
+          "tp2_percent": 0.0052,
+          "fixed_sl_percent": 0.0032,
+          "threshold_base": 70.0,
+          "min_confluences": 1
+        },
+        "entries": 1,
+        "pnl": -0.312657
+      },
+      {
+        "index": 0,
+        "params": {
+          "tp1_percent": 0.008,
+          "tp2_percent": 0.0104,
+          "fixed_sl_percent": 0.0048,
+          "threshold_base": 65.0,
+          "min_confluences": 1
+        },
+        "entries": 9,
+        "pnl": -1.906455
+      },
+      {
+        "index": 1,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.013,
+          "fixed_sl_percent": 0.006,
+          "threshold_base": 60.0,
+          "min_confluences": 1
+        },
+        "entries": 26,
+        "pnl": -4.202767
+      },
+      {
+        "index": 2,
+        "params": {
+          "tp1_percent": 0.006,
+          "tp2_percent": 0.0078,
+          "fixed_sl_percent": 0.0048,
+          "threshold_base": 60.0,
+          "min_confluences": 1
+        },
+        "entries": 23,
+        "pnl": 0.436855
+      },
+      {
+        "index": 3,
+        "params": {
+          "tp1_percent": 0.004,
+          "tp2_percent": 0.0052,
+          "fixed_sl_percent": 0.0016,
+          "threshold_base": 60.0,
+          "min_confluences": 3
+        },
+        "entries": 24,
+        "pnl": -2.011519
+      },
+      {
+        "index": 4,
+        "params": {
+          "tp1_percent": 0.004,
+          "tp2_percent": 0.0052,
+          "fixed_sl_percent": 0.0016,
+          "threshold_base": 65.0,
+          "min_confluences": 1
+        },
+        "entries": 8,
+        "pnl": 0.485644
+      },
+      {
+        "index": 5,
+        "params": {
+          "tp1_percent": 0.003,
+          "tp2_percent": 0.0039,
+          "fixed_sl_percent": 0.0024,
+          "threshold_base": 65.0,
+          "min_confluences": 1
+        },
+        "entries": 16,
+        "pnl": -1.040637
+      },
+      {
+        "index": 6,
+        "params": {
+          "tp1_percent": 0.004,
+          "tp2_percent": 0.0052,
+          "fixed_sl_percent": 0.0024,
+          "threshold_base": 70.0,
+          "min_confluences": 1
+        },
+        "entries": 5,
+        "pnl": -0.026188999999999962
+      },
+      {
+        "index": 7,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.013,
+          "fixed_sl_percent": 0.008,
+          "threshold_base": 70.0,
+          "min_confluences": 1
+        },
+        "entries": 4,
+        "pnl": -0.10774599999999998
+      },
+      {
+        "index": 8,
+        "params": {
+          "tp1_percent": 0.005,
+          "tp2_percent": 0.0065,
+          "fixed_sl_percent": 0.002,
+          "threshold_base": 65.0,
+          "min_confluences": 1
+        },
+        "entries": 8,
+        "pnl": -0.941908
+      },
+      {
+        "index": 9,
+        "params": {
+          "tp1_percent": 0.004,
+          "tp2_percent": 0.0064,
+          "fixed_sl_percent": 0.0032,
+          "threshold_base": 65.0,
+          "min_confluences": 1
+        },
+        "entries": 7,
+        "pnl": -0.7745979999999999
+      },
+      {
+        "index": 0,
+        "params": {
+          "tp1_percent": 0.005,
+          "tp2_percent": 0.008,
+          "fixed_sl_percent": 0.002,
+          "threshold_base": 55.0,
+          "min_confluences": 3
+        },
+        "entries": 26,
+        "pnl": -6.164745
+      },
+      {
+        "index": 1,
+        "params": {
+          "tp1_percent": 0.004,
+          "tp2_percent": 0.0064,
+          "fixed_sl_percent": 0.0016,
+          "threshold_base": 60.0,
+          "min_confluences": 1
+        },
+        "entries": 17,
+        "pnl": -3.125331
+      },
+      {
+        "index": 2,
+        "params": {
+          "tp1_percent": 0.005,
+          "tp2_percent": 0.0065,
+          "fixed_sl_percent": 0.002,
+          "threshold_base": 60.0,
+          "min_confluences": 3
+        },
+        "entries": 16,
+        "pnl": -0.6954800000000002
+      },
+      {
+        "index": 3,
+        "params": {
+          "tp1_percent": 0.006,
+          "tp2_percent": 0.012,
+          "fixed_sl_percent": 0.0024,
+          "threshold_base": 60.0,
+          "min_confluences": 3
+        },
+        "entries": 10,
+        "pnl": -1.4723259999999998
+      },
+      {
+        "index": 4,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.016,
+          "fixed_sl_percent": 0.006,
+          "threshold_base": 55.0,
+          "min_confluences": 3
+        },
+        "entries": 37,
+        "pnl": -2.000455
+      },
+      {
+        "index": 5,
+        "params": {
+          "tp1_percent": 0.003,
+          "tp2_percent": 0.006,
+          "fixed_sl_percent": 0.0012,
+          "threshold_base": 60.0,
+          "min_confluences": 1
+        },
+        "entries": 19,
+        "pnl": -3.48236
+      },
+      {
+        "index": 6,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.013,
+          "fixed_sl_percent": 0.006,
+          "threshold_base": 55.0,
+          "min_confluences": 3
+        },
+        "entries": 39,
+        "pnl": -1.2109389999999998
+      },
+      {
+        "index": 7,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.013,
+          "fixed_sl_percent": 0.006,
+          "threshold_base": 55.0,
+          "min_confluences": 1
+        },
+        "entries": 26,
+        "pnl": -3.772571
+      },
+      {
+        "index": 8,
+        "params": {
+          "tp1_percent": 0.01,
+          "tp2_percent": 0.013,
+          "fixed_sl_percent": 0.006,
+          "threshold_base": 55.0,
+          "min_confluences": 1
+        },
+        "entries": 41,
+        "pnl": -3.344994
+      },
+      {
+        "index": 9,
+        "params": {
+          "tp1_percent": 0.008,
+          "tp2_percent": 0.0104,
+          "fixed_sl_percent": 0.0032,
+          "threshold_base": 55.0,
+          "min_confluences": 3
+        },
+        "entries": 38,
+        "pnl": -3.517604
+      }
+    ]
+  }
+]

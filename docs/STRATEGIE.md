@@ -241,3 +241,23 @@ une cible de 5-15 par jour. Tant que la fréquence ne monte pas, le critère des
 hors d'atteinte et aucun résultat n'est interprétable.
 
 Détail complet : `icarus/research/walkforward_baseline.json`.
+
+### Correctif du 2026-08-30 : l'agrégation portefeuille fusionnait des paires
+
+`run_walkforward.py` préfixait l'`entry_id` de chaque trade par le numéro de fenêtre
+(`w{index}-{id}`) mais pas par le symbole. Plusieurs paires partageant les mêmes indices de
+fenêtre (0 à 9), une entrée de SOL et une entrée de BTC pouvaient porter le même id dans la
+même fenêtre — `entry_pnls()` les fusionnait alors en une seule entrée, sommant leurs PnL et
+mélangeant leurs win/loss.
+
+**Le tableau du 2026-08-23 en porte la trace** : la ligne « Portefeuille » rapporte 298
+entrées, mais la somme des six paires individuelles est 680. Les lignes **par paire** ne sont
+pas affectées (chaque paire a des indices de fenêtre uniques en interne) — seul le PF/WR/Net
+**agrégé** de cette ligne est à considérer comme faux, et non recalculable a posteriori (le
+détail des trades n'a pas été conservé). Le verdict qualitatif (aucune paire rentable) reste
+valide, lui, puisqu'il repose sur les PF par paire.
+
+Corrigé en préfixant aussi par le symbole (`{symbol}-w{index}-{id}`), avec un test de
+régression dans `tests/test_walkforward.py`
+(`test_agregation_portefeuille_ne_fusionne_pas_les_paires`). Toute mesure de portefeuille
+antérieure à ce correctif doit être relue paire par paire, jamais sur la ligne agrégée.

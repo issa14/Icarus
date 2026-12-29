@@ -92,6 +92,34 @@ def test_les_sorties_partielles_ne_font_qu_une_entree():
     assert par_id[0.80] == "SHORT"
 
 
+def test_agregation_portefeuille_ne_fusionne_pas_les_paires():
+    """Deux paires peuvent partager le même entry_id local dans la même fenêtre
+    (ex: 'w0-1') : sans le symbole dans l'id, ``pooled_report`` les fusionnerait
+    à tort et le PnL de l'une écraserait celui de l'autre. Régression du bug
+    corrigé en Phase 2 — la Portefeuille du 2026-08-23 en portait la trace :
+    298 entrées rapportées contre 680 en sommant les paires individuellement.
+    """
+    raw_sol = [{"entry_id": 1, "pnl_usd": +2.0, "direction": "LONG", "entry_time": 10.0}]
+    raw_btc = [{"entry_id": 1, "pnl_usd": -5.0, "direction": "LONG", "entry_time": 10.0}]
+
+    # Namespacing correct (symbole + fenêtre), tel que produit par run_walkforward.
+    namespaced = (
+        [{**t, "entry_id": f"SOL/USDT-w0-{t['entry_id']}"} for t in raw_sol]
+        + [{**t, "entry_id": f"BTC/USDT-w0-{t['entry_id']}"} for t in raw_btc]
+    )
+    entries = entry_pnls(namespaced)
+    assert len(entries) == 2
+    assert {round(e["pnl"], 6) for e in entries} == {2.0, -5.0}
+
+    # Namespacing bugué (fenêtre seule, sans symbole) : les deux entrées
+    # partagent le même id et fusionnent à tort — c'est le bug corrigé.
+    buggy = (
+        [{**t, "entry_id": f"w0-{t['entry_id']}"} for t in raw_sol]
+        + [{**t, "entry_id": f"w0-{t['entry_id']}"} for t in raw_btc]
+    )
+    assert len(entry_pnls(buggy)) == 1
+
+
 def test_score_de_selection_penalise_les_petits_echantillons():
     """Sous le minimum d'entrées, une configuration n'est pas sélectionnable."""
     trades = [{"entry_id": i, "pnl_usd": 1.0, "direction": "LONG", "entry_time": float(i)}
@@ -199,3 +227,16 @@ def test_selection_deterministe_a_score_egal():
     assert selectionne([3, 7, 1, 9]) == 1
     assert selectionne([9, 7, 3, 1]) == 1
     assert selectionne([1, 3, 7, 9]) == 1
+
+
+@pytest.mark.parametrize("name", ["default", "wide", "filters"])
+def test_toutes_les_combinaisons_des_grilles_sont_valides(name):
+    """Une combinaison hors bornes serait écartée du balayage : la grille
+    « filters » a ainsi perdu un tiers de ses combinaisons (ranging à 1.01)."""
+    from icarus.config.models import ScalpingConfig
+    from icarus.research.grids import GRIDS
+    from icarus.research.walkforward import _apply_params
+
+    base = ScalpingConfig().model_dump()
+    invalides = [p for p in GRIDS[name] if _apply_params(base, p) is None]
+    assert invalides == []

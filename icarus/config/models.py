@@ -78,7 +78,7 @@ class ScalpingConfig(BaseModel):
         description="Take-profit 2 en % du prix d'entrée",
     )
     fixed_sl_percent: float = Field(
-        default=0.005, ge=0.001, le=0.03,
+        default=0.003, ge=0.001, le=0.03,
         description="Stop-loss fixe en % du prix d'entrée",
     )
     tp1_fraction: float = Field(
@@ -130,6 +130,18 @@ class ScalpingConfig(BaseModel):
     spread_max_percent: float = Field(
         default=0.0005, ge=0.0001, le=0.01,
         description="Spread maximum accepté (bid-ask / mid)",
+    )
+    choppiness_max: float = Field(
+        default=61.8, ge=30.0, le=100.0,
+        description="Choppiness index max avant de considérer le marché en range (rejet)",
+    )
+    ranging_score_max: float = Field(
+        default=0.75, ge=0.3, le=1.01,
+        description="Score de ranging (0-1) à partir duquel rejeter ; 1.01 désactive le filtre",
+    )
+    enable_hour_filter: bool = Field(
+        default=True,
+        description="Rejeter les signaux pendant les heures creuses (0h-6h UTC)",
     )
 
     # ── Gestion du risque ──

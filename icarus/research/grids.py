@@ -67,4 +67,57 @@ WIDE_GRID = build_grid(
     confluence_range=(1, 2, 3),
 )
 
-GRIDS = {"default": DEFAULT_GRID, "wide": WIDE_GRID}
+
+def build_filter_ablation_grid(
+    tp1_range: Sequence[float],
+    sl_ratio_range: Sequence[float],
+    tp2_ratio_range: Sequence[float],
+    threshold_range: Sequence[float],
+    confluence_range: Sequence[int],
+    ranging_score_max_range: Sequence[float],
+    choppiness_max_range: Sequence[float],
+    enable_hour_filter_range: Sequence[bool],
+    volume_surge_threshold_range: Sequence[float],
+) -> list[dict]:
+    """Croise un balayage TP/SL avec les filtres de sécurité à mettre à l'épreuve.
+
+    Les filtres (ranging, choppiness, heures creuses, volume surge) étaient
+    jusqu'ici soit codés en dur, soit jamais variés dans une grille — donc
+    jamais confrontés aux données.  Une valeur « neutralisée » par dimension
+    (ranging_score_max=1.01, choppiness_max=100.0, enable_hour_filter=False)
+    permet de voir si un filtre étouffe la fréquence sans contrepartie d'edge.
+    """
+    grid: list[dict] = []
+    tp_sl_grid = build_grid(tp1_range, sl_ratio_range, tp2_ratio_range,
+                             threshold_range, confluence_range)
+    for base in tp_sl_grid:
+        for ranging_max, chop_max, hour_filter, vol_surge in product(
+            ranging_score_max_range, choppiness_max_range,
+            enable_hour_filter_range, volume_surge_threshold_range,
+        ):
+            grid.append({
+                **base,
+                "ranging_score_max": float(ranging_max),
+                "choppiness_max": float(chop_max),
+                "enable_hour_filter": bool(hour_filter),
+                "volume_surge_threshold": float(vol_surge),
+            })
+    return grid
+
+
+#: Grille d'ablation des filtres — Phase 2 : tester chaque filtre au lieu de
+#: le supposer utile.  TP/SL plus grossier que WIDE_GRID pour garder un
+#: nombre de combinaisons du même ordre malgré les quatre dimensions ajoutées.
+FILTER_GRID = build_filter_ablation_grid(
+    tp1_range=(0.004, 0.006, 0.008),
+    sl_ratio_range=(0.5, 0.75, 1.0),
+    tp2_ratio_range=(1.5, 2.0),
+    threshold_range=(60.0, 70.0),
+    confluence_range=(3,),
+    ranging_score_max_range=(0.75, 0.90, 1.01),
+    choppiness_max_range=(61.8, 75.0, 100.0),
+    enable_hour_filter_range=(True, False),
+    volume_surge_threshold_range=(1.8, 1.4, 1.2),
+)
+
+GRIDS = {"default": DEFAULT_GRID, "wide": WIDE_GRID, "filters": FILTER_GRID}

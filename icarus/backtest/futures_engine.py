@@ -180,6 +180,20 @@ class FuturesBacktestEngine:
                         entry_id=pending_entry["entry_id"],
                     )
                     pending_entry = None
+
+                    # La limite est du côté défavorable du marché : une bougie qui
+                    # la traverse puis atteint le SL a forcément stoppé le trade.
+                    # Sans ce contrôle, le SL de la bougie d'entrée était ignoré.
+                    # Un TP dans la même bougie reste, lui, indécidable (il a pu
+                    # précéder le fill) : on ne le crédite pas.
+                    exit_now = self._check_exit(active_trade, current_candle)
+                    if exit_now is not None and exit_now["reason"] == "SL":
+                        trade_dict = self._finalize_full_trade(
+                            active_trade, exit_now, current_candle)
+                        balance += trade_dict["pnl_usd"]
+                        trades.append(trade_dict)
+                        active_trade = None
+                        cooldown_until = candle_ts + self._config.cooldown_seconds
                 elif candle_ts - pending_entry["created_at"] > self._config.entry_timeout_seconds:
                     pending_entry = None
 
@@ -509,7 +523,9 @@ class FuturesBacktestEngine:
         """Full close: SL, TP2, or last TP1 fraction."""
         exit_price = self._apply_slippage(exit_info["price"], trade.direction)
         exit_reason = exit_info["reason"]
-        fill_fraction = exit_info.get("fill_fraction", 1.0)
+        # Après un TP1 partiel il ne reste qu'une fraction de la position : le SL
+        # ne porte que sur elle, pas sur la taille initiale.
+        fill_fraction = exit_info.get("fill_fraction", trade.remaining_fraction)
 
         amount_closed = trade.entry_amount * fill_fraction
         value_closed = amount_closed * trade.entry_price

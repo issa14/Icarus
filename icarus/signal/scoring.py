@@ -138,11 +138,15 @@ def calculate_levels(
         tp1_price = entry * (1 - tp1)
         tp2_price = entry * (1 - tp2)
 
+    # Aucun arrondi ici : le pas de cotation dépend de la paire et n'est connu
+    # que de l'exchange (appliqué à l'envoi de l'ordre).  Un ``round(x, 2)`` fixe
+    # écrasait entrée et SL au même prix sur DOGE (~0,1 $) — d'où zéro trade en un
+    # an — et déplaçait les niveaux de SUI de plusieurs dixièmes de pour cent.
     return {
-        "entry": round(entry, 2),
-        "sl": round(sl, 2),
-        "tp1": round(tp1_price, 2),
-        "tp2": round(tp2_price, 2),
+        "entry": entry,
+        "sl": sl,
+        "tp1": tp1_price,
+        "tp2": tp2_price,
     }
 
 
@@ -202,6 +206,9 @@ def safety_filters_ok(
     max_atr: float,
     max_spread: float,
     timestamp: Optional[float] = None,
+    choppiness_max: float = 61.8,
+    ranging_score_max: float = 0.75,
+    enable_hour_filter: bool = True,
 ) -> Tuple[bool, str]:
     """Vérifie les filtres stricts avant d'accepter un signal.
 
@@ -213,6 +220,9 @@ def safety_filters_ok(
         bougie, en live celui du snapshot.  Sans lui le filtre horaire est
         désactivé, car se rabattre sur l'horloge système ferait dépendre le
         résultat d'un backtest de l'heure à laquelle on le lance.
+    choppiness_max, ranging_score_max, enable_hour_filter : voir
+        ``ScalpingConfig`` — exposés en paramètres (Phase 2) pour que le
+        walk-forward puisse tester leur utilité au lieu de la supposer.
     """
     if not indicators.ready:
         return False, "Données insuffisantes"
@@ -224,11 +234,11 @@ def safety_filters_ok(
     if micro.spread > max_spread:
         return False, f"Spread trop large ({micro.spread:.5f})"
 
-    if indicators.choppiness > 61.8:
+    if indicators.choppiness > choppiness_max:
         return False, f"Marché en range (Choppiness={indicators.choppiness:.1f})"
 
     # Filtre ranging avancé (market_state)
-    if indicators.ranging_score >= 0.75:
+    if indicators.ranging_score >= ranging_score_max:
         return False, f"Marché trop rangeant (ranging={indicators.ranging_score:.2f})"
 
     if indicators.engulfing != 0 and atr_pct < 0.0008:
@@ -240,7 +250,7 @@ def safety_filters_ok(
     #     return False, f"ADX trop faible ({indicators.adx:.1f}), marché sans tendance"
 
     # ── Filtre horaire: éviter les heures creuses (00h-06h UTC) ──
-    if timestamp is not None:
+    if enable_hour_filter and timestamp is not None:
         hour_utc = dt.datetime.fromtimestamp(timestamp, dt.timezone.utc).hour
         if 0 <= hour_utc < 6:
             return False, f"Heures creuses (UTC {hour_utc}h), volatilité trop faible"

@@ -130,6 +130,9 @@ class ScalpingSignalEngine(SignalEngineInterface):
                 self._config.max_atr_percent,
                 self._config.spread_max_percent,
                 timestamp=timestamp,
+                choppiness_max=self._config.choppiness_max,
+                ranging_score_max=self._config.ranging_score_max,
+                enable_hour_filter=self._config.enable_hour_filter,
             )
 
             if not ok:
