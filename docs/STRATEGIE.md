@@ -281,6 +281,9 @@ S'y ajoutait la grille `filters`, amputée en silence d'un tiers de ses combinai
 2,9/jour, WR 35,8 %, **PF 0,61**, 11 fenêtres positives sur 59. Les tableaux du §7 sont donc
 faux dans le détail, mais leur verdict tient : **le scalping 5m est rejeté**.
 
+**Filtres** (grille `filters`, 1296 combinaisons, **SOL seul** — arrêtée avant les autres paires,
+la stratégie étant remplacée) : 149   (0.52/jour) entrées, PF 0.57, net -12.20 %.
+
 ### 8.2 L'ancien moteur live ne fermait pas ses positions
 
 Au SL ou au TP, `update_with_price` notait le trade comme clôturé **sans envoyer d'ordre à

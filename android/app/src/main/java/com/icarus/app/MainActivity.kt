@@ -35,6 +35,7 @@ import com.icarus.app.ui.BotScreen
 import com.icarus.app.ui.ConnectScreen
 import com.icarus.app.ui.IcarusTheme
 import com.icarus.app.ui.JournalScreen
+import com.icarus.app.ui.Muted
 import com.icarus.app.ui.ServerScreen
 
 class MainActivity : ComponentActivity() {
@@ -76,7 +77,10 @@ class MainActivity : ComponentActivity() {
                                 modifier = Modifier.navigationBarsPadding(),
                             ) {
                                 listOf("Bot", "Journal", "Serveur").forEachIndexed { i, name ->
-                                    Tab(tab == i, onClick = { tab = i }, text = { Text(name) })
+                                    Tab(
+                                        tab == i, onClick = { tab = i }, text = { Text(name) },
+                                        unselectedContentColor = Muted,
+                                    )
                                 }
                             }
                         }

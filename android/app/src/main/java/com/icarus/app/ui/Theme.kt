@@ -31,6 +31,8 @@ fun IcarusTheme(content: @Composable () -> Unit) = MaterialTheme(
         primary = Sun, onPrimary = Ink, background = Ink, surface = Ink,
         onBackground = Color(0xFFE9ECF1), onSurface = Color(0xFFE9ECF1),
         onSurfaceVariant = Muted, outline = Line, outlineVariant = Line, error = Down,
+        secondaryContainer = Line, onSecondaryContainer = Color(0xFFE9ECF1),
+        inverseSurface = Line, inverseOnSurface = Color(0xFFE9ECF1),
         surfaceContainerHigh = Panel, surfaceContainer = Panel, surfaceContainerLow = Panel,
     ),
     typography = Typography().run {

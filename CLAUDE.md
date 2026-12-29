@@ -75,7 +75,7 @@ une famille à `FAMILIES` après coup augmente le risque de découverte fortuite
 ### Backtest 5m (recherche)
 
 `backtest/futures_engine.py::FuturesBacktestEngine` est le moteur de référence : il
-**réutilise `ScalpingSignalEngine`** 
+**réutilise `ScalpingSignalEngine`**.
 `backtest/engine.py` est le moteur legacy (sans liquidation) ; `backtest/metrics.py` calcule
 Sharpe / drawdown / profit factor ; `backtest/optimizer.py` fait le grid search.
 
