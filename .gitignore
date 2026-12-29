@@ -48,3 +48,8 @@ __pycache__/
 *.tmp
 *.bak
 *.swp
+
+### Déploiement
+/data/
+*.db-wal
+*.db-shm

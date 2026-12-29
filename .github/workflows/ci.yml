@@ -1,11 +1,9 @@
-# 🤖 Icarus CI — Tests + Lint
 name: Icarus CI
 
 on:
   push:
-    branches: [master, main]
+    branches: [master, main, "refonte/**"]
   pull_request:
-    branches: [master, main]
 
 jobs:
   test:
@@ -13,37 +11,42 @@ jobs:
     strategy:
       matrix:
         python-version: ["3.11", "3.12"]
-
     steps:
       - uses: actions/checkout@v4
-
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check .
+      - run: python -m pytest tests/ --tb=short
 
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install pytest
-
-      - name: Run tests
-        run: |
-          python -m pytest tests/ -v --tb=short
-
-  lint:
+  docker:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - run: docker build -t icarus .
+      - name: Le conteneur démarre et sert l'API
+        run: |
+          echo "portfolio: {broker: paper}" > config.yaml
+          docker run -d --name icarus -p 8080:8080 -e ICARUS_API_TOKEN=$(printf 'x%.0s' {1..40}) \
+            -v $PWD/config.yaml:/app/config.yaml:ro icarus
+          for i in $(seq 20); do curl -sf localhost:8080/health && break; sleep 2; done
+          curl -sf localhost:8080/health
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/api/v1/status)" = 401
+          docker stop -t 30 icarus
+          test "$(docker inspect -f '{{.State.ExitCode}}' icarus)" = 0
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17, cache: gradle }
+      - run: ./gradlew testDebugUnitTest assembleRelease
+        working-directory: android
+      - uses: actions/upload-artifact@v4
         with:
-          python-version: "3.12"
-
-      - name: Install ruff
-        run: pip install ruff
-
-      - name: Lint with ruff
-        run: ruff check icarus/ --ignore E501,E402
+          name: icarus-apk
+          path: android/app/build/outputs/apk/release/app-release.apk

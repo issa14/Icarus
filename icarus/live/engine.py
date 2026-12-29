@@ -81,7 +81,8 @@ class LiveEngine:
     # ═════════════════════════════════════════════════════════════════════
 
     async def run(self) -> None:
-        await self._prepare()
+        if not await self._prepare():
+            return
         self._event("info", f"Démarrage — broker {self._broker.name}, stratégie "
                             f"{self._cfg.strategy}, {len(self._cfg.symbols)} paires")
         while not self._stop.is_set():
@@ -94,16 +95,23 @@ class LiveEngine:
                     logger.exception("Itération en échec")
                     self._event("error", message[:300])
                 self._last_error = message
-            try:
-                await asyncio.wait_for(self._stop.wait(), self._cfg.poll_seconds)
-            except TimeoutError:
-                pass
+            await self._wait(self._cfg.poll_seconds)
         self._event("info", "Arrêt du moteur — positions conservées, stops exchange en place")
 
-    async def _prepare(self) -> None:
-        """Insiste jusqu'à y arriver : au boot d'un VPS, le réseau peut manquer."""
+    async def _wait(self, seconds: float) -> None:
+        """Dort, mais se réveille aussitôt si l'arrêt est demandé."""
+        try:
+            await asyncio.wait_for(self._stop.wait(), seconds)
+        except TimeoutError:
+            pass
+
+    async def _prepare(self) -> bool:
+        """Insiste jusqu'à y arriver : au boot d'un VPS, le réseau peut manquer.
+
+        Faux si l'arrêt a été demandé entre-temps.
+        """
         delay = 5
-        while True:
+        while not self._stop.is_set():
             try:
                 self._rules = await asyncio.to_thread(self._market.rules, self._cfg.symbols)
                 missing = set(self._cfg.symbols) - set(self._rules)
@@ -112,15 +120,17 @@ class LiveEngine:
                 for warning in await asyncio.to_thread(
                         self._broker.prepare, self._cfg.symbols, self._rules):
                     self._event("warning", warning)
-                return
+                return True
             except ValueError:
                 raise
             except Exception as e:
                 if "AuthenticationError" in type(e).__name__:
                     raise
                 logger.warning("Préparation impossible (%s), nouvel essai dans %ss", e, delay)
-                await asyncio.sleep(delay)
+                self._last_error = f"{type(e).__name__}: {e}"[:300]
+                await self._wait(delay)
                 delay = min(delay * 2, 120)
+        return False
 
     def stop(self) -> None:
         self._stop.set()

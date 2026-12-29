@@ -129,6 +129,8 @@ def main() -> int:
     ap.add_argument("--log-level", default="INFO", choices=["DEBUG", "INFO", "WARNING", "ERROR"])
     ap.add_argument("--generate-config", action="store_true", help="Écrit un exemple et quitte")
     ap.add_argument("--no-api", action="store_true")
+    ap.add_argument("--host", help="Remplace api.host (0.0.0.0 dans le conteneur, derrière le proxy TLS)")
+    ap.add_argument("--db", help="Remplace portfolio.db_path")
     args = ap.parse_args()
 
     if args.generate_config:
@@ -141,7 +143,10 @@ def main() -> int:
                         format="%(asctime)s %(levelname)-8s %(name)s — %(message)s")
     for lib in ("ccxt", "urllib3", "websockets"):
         logging.getLogger(lib).setLevel(logging.WARNING)
-    asyncio.run(run(load_config(args.config), not args.no_api))
+    cfg = load_config(args.config)
+    cfg.api.host = args.host or cfg.api.host
+    cfg.portfolio.db_path = args.db or cfg.portfolio.db_path
+    asyncio.run(run(cfg, not args.no_api))
     return 0
 
 

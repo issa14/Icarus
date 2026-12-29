@@ -3,7 +3,7 @@
 Document de travail de la refonte v4. Il porte les décisions prises, les critères qui
 servent de juge, et le journal des mesures. Il est mis à jour à chaque phase.
 
-**Dernière mise à jour : 2026-08-23 (Phase 1)**
+**Dernière mise à jour : 2026-12-29 (Phase 2 conclue : §8)**
 
 ---
 
@@ -127,13 +127,14 @@ Le slippage, lui, pèse peu (PF 1,22 → 1,15). Le problème est le fill, pas le
 - [x] **Phase 1 — Harnais de recherche**
   Walk-forward glissant (optimiser 2 mois → tester le mois suivant → décaler), avec les
   critères du §3 comme juge automatique. Remplace `run_optimizer_oos.py`. Voir §6.
-- [ ] **Phase 2 — Chercher l'edge**
-  Balayage large TP/SL (payoff 0,5 à 2,5). Tester chaque filtre au lieu de le supposer utile.
-  Cible de fréquence : 5-15 entrées/jour.
-- [ ] **Phase 3 — Backend**
-  FastAPI + WebSocket autour du cœur `icarus/`, déployé sur GCP Tokyo, en demo trading.
-- [ ] **Phase 4 — App Android Kotlin**
-  Dashboard temps réel, contrôle du bot, notifications push.
+- [x] **Phase 2 — Chercher l'edge**
+  Le scalping 5m est rejeté. Une stratégie lente multi-paires tient hors échantillon. Voir §8.
+- [x] **Phase 3 — Backend** (code)
+  `icarus/live` + `icarus/api`, validés sur la démo Binance. Reste à louer le serveur :
+  `docs/DEPLOIEMENT.md`.
+- [x] **Phase 4 — App Android Kotlin**
+  `android/` : suivi temps réel, pause, fermeture, alertes.
+- [ ] **Phase 5 — Période d'épreuve en démo**, ≥ 3 mois, avant toute question d'argent réel (§8.6).
 
 Les phases 0-2 portent toute l'incertitude du projet. Les phases 3-4 sont de l'ingénierie
 sans risque de conception.
@@ -261,3 +262,93 @@ Corrigé en préfixant aussi par le symbole (`{symbol}-w{index}-{id}`), avec un 
 régression dans `tests/test_walkforward.py`
 (`test_agregation_portefeuille_ne_fusionne_pas_les_paires`). Toute mesure de portefeuille
 antérieure à ce correctif doit être relue paire par paire, jamais sur la ligne agrégée.
+
+---
+
+## 8. Phase 2, conclusion (2026-12-29)
+
+### 8.1 Trois autres biais dans le moteur 5m
+
+| Défaut | Sens | Effet |
+|---|---|---|
+| Niveaux arrondis à 2 décimales | — | DOGE (~0,1 $) avait entrée = SL : **c'est la vraie cause de ses zéro trade**, pas la calibration des filtres comme l'affirmait le §7. SUI était faussé. |
+| SL touché dans la bougie d'entrée ignoré | optimiste | pertes manquantes |
+| SL après TP1 soldant 100 % de la position | pessimiste | pertes gonflées |
+
+S'y ajoutait la grille `filters`, amputée en silence d'un tiers de ses combinaisons.
+
+**Mesure refaite, grille par défaut** (`docs/mesures/wf_v2_default.json`) : 865 entrées,
+2,9/jour, WR 35,8 %, **PF 0,61**, 11 fenêtres positives sur 59. Les tableaux du §7 sont donc
+faux dans le détail, mais leur verdict tient : **le scalping 5m est rejeté**.
+
+### 8.2 L'ancien moteur live ne fermait pas ses positions
+
+Au SL ou au TP, `update_with_price` notait le trade comme clôturé **sans envoyer d'ordre à
+Binance**. Tous les ordres partaient de plus sur la première paire configurée, et son prix
+servait à surveiller toutes les positions. Le module a été supprimé et remplacé par
+`icarus/live`, où l'exchange est la seule source de vérité.
+
+### 8.3 Protocole
+
+20 paires USDS-M, bougies 1h depuis 2021, funding réel, 0,07 % de coût par dollar échangé.
+Recherche sur 2021-01 → 2025-08 ; réserve 2025-09 → 2026-12, lue **une seule fois**, après gel
+de la stratégie dans le commit `e856354`.
+
+Familles comparées, Sharpe net sur la période de recherche :
+
+| Famille | Sharpe selon le paramètre |
+|---|---|
+| Momentum temporel (3 à 56 j) | 0,23 à 0,91 |
+| Cassure de canal (5 à 40 j) | 0,33 à 0,55 |
+| Momentum transversal (7 à 28 j) | −0,03 à 1,00 |
+| Portage du funding (3 à 14 j) | 0,95 à 1,25 |
+| **Retour à la moyenne court (0,5 à 3 j)** | **−3,12 à −1,64** |
+
+### 8.4 La stratégie retenue : « trois primes »
+
+Momentum temporel + momentum transversal + portage, à risque égal, en moyennant **tous** les
+paramètres de chaque famille plutôt que les meilleurs. Rebalancement quotidien.
+
+| | Recherche (4,7 ans) | **Réserve (16 mois)** |
+|---|---|---|
+| Rendement annuel net | +12,5 % | **+15,9 %** |
+| Sharpe | 1,47 | **1,67** |
+| Drawdown max | 6,5 % | **5,1 %** |
+| Trimestres positifs | 84 % | **83 %** |
+| PF par entrée / WR | 1,30 / 37 % | **1,39 / 39 %** |
+| Bêta au marché | −0,02 | −0,08 |
+| Alpha annuel (*t*) | 14,3 % (3,7) | 10,9 % (**1,6**) |
+| Marché équipondéré | +1240 % | −64 % |
+
+Robustesse (recherche) : coûts doublés → Sharpe 1,17 ; rebalancement de 8 h à 7 j → 1,21 à
+1,52 ; 10 paires tirées au hasard, 20 tirages → 0,42 à 1,56, tous positifs.
+
+### 8.5 Ce qui reste contre elle
+
+- **Le juge du §3 la rejette**, sur chaque période : shorts à PF 0,84 dans la hausse de
+  2021-2025, longs à PF 0,75 dans la baisse de 2025-2026. Le critère n° 5 visait à écarter un
+  pari déguisé sur le marché ; le bêta quasi nul répond à cette crainte plus directement, car
+  dans une stratégie long/short chaque jambe couvre l'autre. **Le seuil n'a pas été modifié** :
+  l'assouplir est une décision à prendre explicitement, pas un réglage.
+- Sur la seule réserve, l'alpha n'est **pas** significatif (*t* = 1,6) : 16 mois, c'est court.
+- **Biais de survie** : les 20 paires existent encore aujourd'hui. Aucune n'est un LUNA.
+- La réserve est consommée. Toute modification exige de nouveaux mois de marché.
+- Les anciennes cibles (WR 65-70 %, 5-15 trades/jour) sont abandonnées : la fréquence est
+  précisément ce que les frais rendaient perdant.
+
+### 8.6 Capital
+
+Les minimums d'ordre de Binance (5 à 50 $) empêchent un petit compte de tenir 20 positions :
+
+| Capital | Positions moyennes | Sharpe recherche / réserve |
+|---|---|---|
+| **100 $** | **1,0** | **0,47 / −0,05** |
+| 300 $ | 5,7 | 0,95 / 1,61 |
+| 500 $ | 8,4 | 1,37 / 1,79 |
+| 1 000 $ | 12,1 | 1,43 / 1,80 |
+
+**Avec 100 $, ce n'est pas cette stratégie qui tourne.** Le minimum utile est ~500 $.
+À 12-16 %/an, 1 000 $ rapporteraient de l'ordre de 10 $ par mois avant le coût du serveur.
+
+Avant d'envisager l'argent réel : au moins 3 mois de démo, des exécutions conformes au
+modèle de coût (0,07 %), et une décision explicite sur le critère n° 5.

@@ -1,17 +1,42 @@
 # ═══════════════════════════════════════════════════════════════════════════
-# 🤖 ICARUS — Configuration du bot de scalping intraday
+# ICARUS — Configuration
 # ═══════════════════════════════════════════════════════════════════════════
+#   cp config.yaml.example config.yaml     (gitignoré : il contient vos clés)
 #
-# Copiez ce fichier en `config.yaml` et remplissez vos clés.
-#   cp config.yaml.example config.yaml
-#
-# TOUTES les valeurs en pourcentage sont en DÉCIMAL.
-# Ex: 0.005 = 0,5%   |   0.02 = 2%
-#
-# ⚠️  NE PAS MODIFIER les pondérations des indicateurs sans
-#     recalibrer avec parameter_optimizer.py d'abord !
-# ═══════════════════════════════════════════════════════════════════════════
+# Pourcentages en DÉCIMAL : 0.005 = 0,5 %.
 
+# ── Moteur live ─────────────────────────────────────────────────────────────
+portfolio:
+  broker: paper                   # paper = simulation locale, sans clé
+                                  # binance = démo ou réel selon exchange.sandbox
+  paper_balance: 1000             # sous ~500 $, les minimums d'ordre de Binance
+                                  # empêchent de suivre la stratégie
+
+  # Réglages gelés avant lecture de la réserve (docs/STRATEGIE.md §8).
+  # Les changer, c'est trader autre chose que ce qui a été mesuré.
+  strategy: trois_primes
+  bar: 4h
+  target_vol: 0.15
+  vol_days: 30
+  max_gross: 2.0                  # exposition brute max, en multiples du capital
+  rebalance_hours: 24
+  band: 0.25
+
+  # Sécurités
+  max_daily_loss: 0.05            # perte sur le jour UTC → tout est fermé
+  max_drawdown: 0.15              # recul depuis le pic → tout est fermé
+  disaster_stop: 0.25             # stop posé chez Binance, si le serveur meurt
+  leverage: 5                     # levier de marge ; l'exposition reste bornée par max_gross
+
+# ── API de l'application Android ────────────────────────────────────────────
+# Jeton : variable d'environnement ICARUS_API_TOKEN, jamais ici.
+api:
+  enabled: true
+  host: 127.0.0.1
+  port: 8080
+
+# ── Ancienne stratégie 5m — recherche et backtest uniquement ────────────────
+# Rejetée (docs/STRATEGIE.md §7) : le moteur live ne lit pas cette section.
 scalping:
   # ── Paires tradées ──
   symbols:
@@ -70,11 +95,9 @@ exchange:
   exchange: binance
   api_key: "VOTRE_API_KEY_BINANCE"
   api_secret: "VOTRE_API_SECRET_BINANCE"
-  # ⚠️  Binance testnet/sandbox est DÉPRÉCIÉ pour les futures.
-  #     Le bot utilise maintenant le DEMO TRADING (demo-fapi.binance.com).
-  #     Laissez sandbox: true pour activer le mode démo.
-  sandbox: true
-  # Icarus v3.1+ est 100% Futures (USDS-M). Le flag `futures` a été retiré.
+  # Clé : droits Futures uniquement, retraits DÉSACTIVÉS, IP du serveur en liste blanche.
+  sandbox: true                   # démo (demo.binance.com). false = argent réel, et exige
+                                  # en plus ICARUS_ALLOW_REAL_MONEY=yes
 
 # ═══════════════════════════════════════════════════════════════════════════
 # Telegram (NOTIFICATIONS)
@@ -103,21 +126,3 @@ telegram:
   command_enabled: true
   command_polling_interval: 2
   admin_chat_ids: []
-
-# ═══════════════════════════════════════════════════════════════════════════
-# Application
-# ═══════════════════════════════════════════════════════════════════════════
-app:
-  debug: false
-  log_level: INFO
-  log_file: icarus.log
-  dashboard: true
-
-# ═══════════════════════════════════════════════════════════════════════════
-# Health
-# ═══════════════════════════════════════════════════════════════════════════
-health:
-  interval_seconds: 30
-  stale_data_warning: 15
-  stale_data_critical: 30
-  max_reconnect_attempts: 10

@@ -29,15 +29,6 @@ class ExchangeConfig(BaseModel):
     sandbox:    bool  = Field(default=True, description="Demo trading ; false = argent réel")
 
 
-class DatabaseConfig(BaseModel):
-    """Configuration de la base de données persistante."""
-    host: str     = Field(default="localhost")
-    port: int     = Field(default=5432, ge=1, le=65535)
-    name: str     = Field(default="icarus")
-    user: str     = Field(default="icarus")
-    password: str = Field(default="")
-
-
 class ScalpingConfig(BaseModel):
     """Configuration de la stratégie de scalping.
 
@@ -370,22 +361,6 @@ class TelegramConfig(BaseModel):
     )
 
 
-class AppConfig(BaseModel):
-    """Configuration applicative générale."""
-    debug: bool          = Field(default=False)
-    log_level: str       = Field(default="INFO", pattern=r"^(DEBUG|INFO|WARNING|ERROR|CRITICAL)$")
-    log_file: str        = Field(default="icarus.log")
-    dashboard: bool      = Field(default=True, description="Activer le dashboard console")
-
-
-class HealthConfig(BaseModel):
-    """Configuration des health checks."""
-    interval_seconds: int       = Field(default=30, ge=10, le=300)
-    stale_data_warning: int     = Field(default=15, ge=5, le=60, description="Délai avant alerte données stale (s)")
-    stale_data_critical: int    = Field(default=30, ge=10, le=120)
-    max_reconnect_attempts: int = Field(default=10, ge=1, le=100)
-
-
 # ═══════════════════════════════════════════════════════════════════════════
 # MODÈLE RACINE
 # ═══════════════════════════════════════════════════════════════════════════
@@ -400,6 +375,3 @@ class BaseConfig(BaseModel):
     api:       ApiConfig       = Field(default_factory=ApiConfig)
     exchange:  ExchangeConfig  = Field(default_factory=ExchangeConfig)
     telegram:  TelegramConfig  = Field(default_factory=TelegramConfig)
-    database:  DatabaseConfig  = Field(default_factory=DatabaseConfig)
-    app:       AppConfig       = Field(default_factory=AppConfig)
-    health:    HealthConfig    = Field(default_factory=HealthConfig)

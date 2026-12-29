@@ -1,46 +1,33 @@
-# 🤖 Icarus — Docker Compose
+# Déploiement : voir docs/DEPLOIEMENT.md
 #
-# Services:
-#   1. icarus        — Bot de trading principal
-#   2. icarus-backtest — Backtest / optimisation (profil séparé)
-
-version: "3.8"
+#   docker compose up -d                 API sur 127.0.0.1:8080 (Tailscale ou tunnel SSH)
+#   docker compose --profile tls up -d   + Caddy en HTTPS sur votre domaine
 
 services:
-  # ── Bot de trading principal ─────────────────────────────────────────
   icarus:
     build: .
-    container_name: icarus-scalper
     restart: unless-stopped
-    volumes:
-      # Montez votre config.yaml (avec vos clés) depuis l'hôte
-      - ./config.yaml:/app/config.yaml:ro
-      # Persistance de la DB de risque
-      - ./data:/app/data
-      # Logs persistants
-      - ./logs:/app/logs
-      # Cache de données historiques (optionnel)
-      - ./icarus/cache:/app/icarus/cache
+    stop_grace_period: 60s
     environment:
-      - PYTHONUNBUFFERED=1
-      - ICARUS_LOG_LEVEL=${ICARUS_LOG_LEVEL:-INFO}
-    command: python main.py --log-level ${ICARUS_LOG_LEVEL:-INFO}
-    # Healthcheck: le process doit tourner
-    healthcheck:
-      test: ["CMD", "pgrep", "-f", "main.py"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 60s
-
-  # ── Backtest / Optimisation (exécuté ponctuellement) ──────────────────
-  icarus-backtest:
-    build: .
-    container_name: icarus-backtest
-    profiles:
-      - backtest
+      ICARUS_API_TOKEN: ${ICARUS_API_TOKEN:?à définir dans .env}
+      # Volontairement vide : le renseigner à "yes" autorise l'argent réel.
+      ICARUS_ALLOW_REAL_MONEY: ${ICARUS_ALLOW_REAL_MONEY:-}
     volumes:
       - ./config.yaml:/app/config.yaml:ro
-      - ./icarus/cache:/app/icarus/cache
-      - ./icarus/backtest:/app/icarus/backtest
-    command: python run_backtest_futures.py --symbol SOL/USDT --days 30 --leverage 5
+      - data:/data
+    ports:
+      - "${ICARUS_BIND:-127.0.0.1}:8080:8080"
+    logging:
+      options: { max-size: 10m, max-file: "5" }
+
+  caddy:
+    image: caddy:2-alpine
+    profiles: [tls]
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${ICARUS_DOMAIN:-localhost} --to icarus:8080
+    ports: ["80:80", "443:443"]
+    volumes: ["caddy:/data"]
+
+volumes:
+  data:
+  caddy:

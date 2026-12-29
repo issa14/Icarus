@@ -1,38 +1,7 @@
-# Git
-.git
-.gitignore
-
-# Python
-__pycache__/
-*.pyc
-*.pyo
-
-# Virtual env
-scalper_env/
-venv/
-.venv/
-
-# Sensitive
-config.yaml
-.env
-
-# Cache / DB
-*.csv
-*.db
-*.sqlite
-
-# Logs
-*.log
-logs/
-
-# IDE
-.vscode/
-.idea/
-
-# Docker
-Dockerfile
-docker-compose.yml
-.dockerignore
-
-# CI
-.github/
+*
+!requirements.txt
+!main.py
+!icarus/
+icarus/cache/
+icarus/research/
+**/__pycache__/

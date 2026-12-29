@@ -292,3 +292,20 @@ def test_un_rebalancement_long_n_est_pas_une_erreur(make):
     engine._started -= 10_000
     tick(engine)
     assert engine.status()["state"] == "running"
+
+
+def test_arret_pendant_une_panne_au_demarrage(make):
+    engine, market, _ = make()
+
+    def down(_symbols):
+        raise OSError("pas de réseau")
+
+    market.rules = down
+
+    async def scenario():
+        task = asyncio.create_task(engine.run())
+        await asyncio.sleep(0.1)
+        engine.stop()
+        await asyncio.wait_for(task, 2)
+
+    asyncio.run(scenario())
