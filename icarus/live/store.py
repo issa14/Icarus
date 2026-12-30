@@ -65,6 +65,10 @@ class Store:
         kept = rows[::step]
         return kept if kept[-1] is rows[-1] else kept + [rows[-1]]
 
+    def equity_points(self) -> list[tuple[float, float]]:
+        """Toute la courbe, sans échantillonnage : un creux sauté fausserait le drawdown."""
+        return [(r["ts"], r["equity"]) for r in self._read("SELECT ts, equity FROM equity ORDER BY ts")]
+
     def equity_at(self, ts: float) -> float | None:
         """Dernière équité connue à l'instant ``ts``, à défaut la première après."""
         rows = (self._read("SELECT equity FROM equity WHERE ts<=? ORDER BY ts DESC LIMIT 1", (ts,))
@@ -77,8 +81,15 @@ class Store:
                     "VALUES (?,?,?,?,?,?,?,?)",
                     (time.time(), symbol, side, qty, price, fee, realized_pnl, reason))
 
-    def fills(self, limit: int = 100) -> list[dict]:
-        return self._read("SELECT * FROM fills ORDER BY id DESC LIMIT ?", (limit,))
+    def fills(self, limit: int = 100, before_id: int | None = None,
+              symbol: str | None = None) -> list[dict]:
+        """Les plus récentes d'abord ; ``before_id`` donne la page suivante."""
+        return self._read("SELECT * FROM fills WHERE (? IS NULL OR id<?) AND (? IS NULL OR symbol=?) "
+                          "ORDER BY id DESC LIMIT ?", (before_id, before_id, symbol, symbol, limit))
+
+    def fills_by_symbol(self) -> list[dict]:
+        return self._read("SELECT symbol, SUM(realized_pnl) AS realized_pnl, SUM(fee) AS fees, "
+                          "SUM(qty*price) AS volume, COUNT(*) AS fills FROM fills GROUP BY symbol")
 
     def realized_total(self) -> float:
         return self._read("SELECT COALESCE(SUM(realized_pnl),0) AS s FROM fills")[0]["s"]
@@ -87,9 +98,10 @@ class Store:
         self._write("INSERT INTO events (ts,level,message) VALUES (?,?,?)",
                     (time.time(), level, message))
 
-    def events(self, limit: int = 100, after_id: int = 0) -> list[dict]:
-        return self._read("SELECT * FROM events WHERE id>? ORDER BY id DESC LIMIT ?",
-                          (after_id, limit))
+    def events(self, limit: int = 100, after_id: int = 0,
+               before_id: int | None = None) -> list[dict]:
+        return self._read("SELECT * FROM events WHERE id>? AND (? IS NULL OR id<?) "
+                          "ORDER BY id DESC LIMIT ?", (after_id, before_id, before_id, limit))
 
     def close(self) -> None:
         with self._lock:

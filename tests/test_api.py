@@ -29,7 +29,7 @@ def client(tmp_path):
     return TestClient(create_app(engine, store, TOKEN, push_seconds=0.01))
 
 
-GETS = ["status", "positions", "fills", "events", "equity"]
+GETS = ["status", "positions", "fills", "events", "equity", "stats", "targets", "settings"]
 POSTS = ["control/pause", "control/resume", "control/flatten"]
 
 
@@ -72,3 +72,23 @@ def test_websocket(client):
 
 def test_bornes(client):
     assert client.get("/api/v1/fills?limit=99999", headers=AUTH).status_code == 422
+    assert client.get("/api/v1/fills?before_id=0", headers=AUTH).status_code == 422
+
+
+def test_pagination_et_filtre(client):
+    def fills(query):
+        return client.get(f"/api/v1/fills?{query}", headers=AUTH).json()
+
+    first = fills("limit=1")
+    second = fills(f"limit=1&before_id={first[0]['id']}")
+    assert second[0]["id"] < first[0]["id"]
+    assert fills(f"before_id={second[0]['id']}") == []
+    assert {f["symbol"] for f in fills(f"symbol={SYMBOLS[0]}")} == {SYMBOLS[0]}
+    events = client.get("/api/v1/events", headers=AUTH).json()
+    older = client.get(f"/api/v1/events?before_id={events[0]['id']}", headers=AUTH).json()
+    assert older == events[1:]
+
+
+def test_les_reglages_ne_montrent_aucun_secret(client):
+    body = client.get("/api/v1/settings", headers=AUTH).text.lower()
+    assert not any(word in body for word in ("key", "secret", "token", "password"))

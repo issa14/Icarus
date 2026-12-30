@@ -53,16 +53,33 @@ def create_app(engine: LiveEngine, store: Store, token: str, push_seconds: float
         return engine.positions()
 
     @app.get("/api/v1/fills", dependencies=[Depends(auth)])
-    def fills(limit: int = Query(100, ge=1, le=500)) -> list[dict]:
-        return store.fills(limit)
+    def fills(limit: int = Query(100, ge=1, le=500), before_id: int | None = Query(None, ge=1),
+              symbol: str | None = Query(None, max_length=30)) -> list[dict]:
+        return store.fills(limit, before_id, symbol)
 
     @app.get("/api/v1/events", dependencies=[Depends(auth)])
-    def events(limit: int = Query(100, ge=1, le=500), after_id: int = Query(0, ge=0)) -> list[dict]:
-        return store.events(limit, after_id)
+    def events(limit: int = Query(100, ge=1, le=500), after_id: int = Query(0, ge=0),
+               before_id: int | None = Query(None, ge=1)) -> list[dict]:
+        return store.events(limit, after_id, before_id)
 
     @app.get("/api/v1/equity", dependencies=[Depends(auth)])
     def equity(days: float = Query(7, gt=0, le=3650)) -> list[dict]:
         return store.equity_curve(time.time() - days * 86_400)
+
+    @app.get("/api/v1/stats", dependencies=[Depends(auth)])
+    def stats() -> dict:
+        result = engine.stats()
+        if result is None:
+            raise HTTPException(503, "Le bot démarre, bilan bientôt disponible")
+        return result
+
+    @app.get("/api/v1/targets", dependencies=[Depends(auth)])
+    def targets() -> list[dict]:
+        return engine.targets()
+
+    @app.get("/api/v1/settings", dependencies=[Depends(auth)])
+    def settings() -> dict:
+        return engine.settings()
 
     @app.post("/api/v1/control/pause", dependencies=[Depends(auth)])
     async def pause() -> dict:

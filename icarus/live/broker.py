@@ -81,9 +81,10 @@ class Broker(ABC):
                      ticks: Mapping[str, Tick]) -> Fill: ...
 
     @abstractmethod
-    def set_stops(self, stops: Mapping[str, float], account: Account) -> None:
+    def set_stops(self, stops: Mapping[str, float], account: Account) -> dict[str, float]:
         """Pose, côté exchange, un stop de clôture totale par position ouverte.
 
+        Rend les stops réellement en place.
         Dernier filet si le serveur meurt ; ce n'est pas la sortie normale.
         """
 
@@ -156,9 +157,10 @@ class PaperBroker(Broker):
         self._save()
         return Fill(qty, price, fee)
 
-    def set_stops(self, stops, account) -> None:
+    def set_stops(self, stops, account) -> dict[str, float]:
         self._s["stops"] = dict(stops)
         self._save()
+        return dict(stops)
 
 
 class BinanceBroker(Broker):
@@ -248,7 +250,7 @@ class BinanceBroker(Broker):
         price = float(o.get("average") or ticks[symbol].mark)
         return Fill(math.copysign(filled, qty), price, filled * price * FEE_TAKER)
 
-    def set_stops(self, stops, account) -> None:
+    def set_stops(self, stops, account) -> dict[str, float]:
         """Ne touche qu'aux stops qui changent ; un échec remonte au moteur."""
         for s in set(self._stops) | set(stops):
             u = self._unified(s)
@@ -266,3 +268,4 @@ class BinanceBroker(Broker):
             self._x.create_order(u, "STOP_MARKET", side, None, None, {
                 "stopPrice": price, "closePosition": True, "workingType": "MARK_PRICE"})
             self._stops[s] = new
+        return dict(self._stops)

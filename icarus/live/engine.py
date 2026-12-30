@@ -25,6 +25,7 @@ import pandas as pd
 from icarus.config.models import PortfolioConfig
 from icarus.live.broker import Account, Broker, round_step
 from icarus.live.market import MarketData, MarketRules, Tick
+from icarus.live.stats import summary
 from icarus.live.store import Store
 from icarus.strategy.core import (
     FAMILIES,
@@ -36,6 +37,8 @@ from icarus.strategy.core import (
 )
 
 logger = logging.getLogger(__name__)
+
+VERSION = "4.1"
 
 HISTORY_DAYS = 100
 """Couvre le plus long signal (56 j) et la volatilité (30 j), avec de la marge."""
@@ -194,16 +197,26 @@ class LiveEngine:
         await self._flatten("arrêt de sécurité")
         return True
 
-    def _decision_pending(self) -> bool:
-        """Une bougie de décision s'est-elle clôturée depuis la dernière décision ?"""
-        now = pd.Timestamp.now(tz="UTC").tz_localize(None) - pd.Timedelta(seconds=CLOSE_GRACE)
+    def _last_due(self) -> pd.Timestamp:
+        """Ouverture de la dernière bougie de décision déjà clôturée."""
+        now = pd.Timestamp(time.time() - CLOSE_GRACE, unit="s")
         last_open = now.floor(self._bar) - self._bar
         hours = int(last_open.timestamp() // 3600)
-        due = pd.Timestamp((hours - hours % self._cfg.rebalance_hours) * 3600, unit="s")
         # Le multiple de rebalance_hours est bien une ouverture de bougie dès que la
         # période de rebalancement est un multiple de la bougie.
+        return pd.Timestamp((hours - hours % self._cfg.rebalance_hours) * 3600, unit="s")
+
+    def _decision_pending(self) -> bool:
+        """Une bougie de décision s'est-elle clôturée depuis la dernière décision ?"""
         done = self._store.get("last_decision")
-        return done is None or pd.Timestamp(done) < due
+        return done is None or pd.Timestamp(done) < self._last_due()
+
+    def _next_decision_at(self) -> float:
+        """Prochaine échéance ; l'instant présent si une décision est en attente."""
+        if self._decision_pending():
+            return time.time()
+        following = self._last_due() + pd.Timedelta(hours=self._cfg.rebalance_hours) + self._bar
+        return following.timestamp() + CLOSE_GRACE
 
     # ═════════════════════════════════════════════════════════════════════
     # Ordres
@@ -302,8 +315,10 @@ class LiveEngine:
         stops = {s: p.entry * (1 - d if p.qty > 0 else 1 + d)
                  for s, p in self._account.positions.items()}
         try:
-            await asyncio.to_thread(self._broker.set_stops, stops, self._account)
+            placed = await asyncio.to_thread(self._broker.set_stops, stops, self._account)
+            self._store.set("stops", placed)
         except Exception as e:
+            self._store.set("stops", {})  # l'app ne doit pas promettre une protection absente
             logger.exception("Pose des stops en échec")
             self._event("critical", f"Stops de secours NON posés : {e}"[:300])
 
@@ -401,6 +416,7 @@ class LiveEngine:
             "limits": {"daily_loss_pct": self._cfg.max_daily_loss * 100,
                        "drawdown_pct": self._cfg.max_drawdown * 100},
             "last_decision_at": self._store.get("last_decision_at"),
+            "next_decision_at": self._next_decision_at(),
             "uptime_seconds": now - self._started,
             "updated_at": self._last_ok or None,
         }
@@ -409,10 +425,48 @@ class LiveEngine:
         if not self._account:
             return []
         targets, eq = self._store.get("targets", {}), self._account.equity
+        stops = self._store.get("stops", {})
         return sorted(({
             "symbol": s, "side": "long" if p.qty > 0 else "short", "qty": abs(p.qty),
             "entry": p.entry, "mark": p.mark, "notional": abs(p.notional),
             "unrealized_pnl": p.unrealized,
             "unrealized_pct": (p.mark / p.entry - 1) * 100 * (1 if p.qty > 0 else -1),
             "weight": p.notional / eq if eq else 0.0, "target_weight": targets.get(s, 0.0),
+            "stop": stops.get(s),
         } for s, p in self._account.positions.items()), key=lambda d: -d["notional"])
+
+    def targets(self) -> list[dict]:
+        """Cible de la dernière décision, paire par paire, et ce qui empêche de la tenir."""
+        acc, targets = self._account, self._store.get("targets", {})
+        if not acc:
+            return []
+        out = []
+        for s, w in targets.items():
+            rule, tick, pos = self._rules.get(s), self._ticks.get(s), acc.positions.get(s)
+            minimum = max(rule.min_notional, rule.min_qty * tick.mark) if rule and tick else None
+            wanted = abs(w) * acc.equity
+            out.append({
+                "symbol": s, "target_weight": w, "weight": pos.notional / acc.equity if pos else 0.0,
+                "target_notional": wanted, "min_notional": minimum,
+                "below_minimum": bool(w) and pos is None and minimum is not None and wanted < minimum,
+            })
+        return sorted(out, key=lambda t: -abs(t["target_weight"]))
+
+    def stats(self) -> dict | None:
+        """Nul tant que le compte n'a pas été lu : sans équité du moment, la
+        décomposition du résultat serait fausse."""
+        acc = self._account
+        if acc is None:
+            return None
+        return summary(self._store, acc.equity, {s: p.unrealized for s, p in acc.positions.items()})
+
+    def settings(self) -> dict:
+        """Réglages en vigueur.  Liste explicite : aucune clé ne peut s'y glisser."""
+        c = self._cfg
+        return {
+            "version": VERSION, "mode": self._broker.name, "strategy": c.strategy,
+            "symbols": list(c.symbols), "bar": c.bar, "rebalance_hours": c.rebalance_hours,
+            "target_vol_pct": c.target_vol * 100, "max_gross": c.max_gross, "leverage": c.leverage,
+            "band_pct": c.band * 100, "max_daily_loss_pct": c.max_daily_loss * 100,
+            "max_drawdown_pct": c.max_drawdown * 100, "disaster_stop_pct": c.disaster_stop * 100,
+        }
