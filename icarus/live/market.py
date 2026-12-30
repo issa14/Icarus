@@ -7,6 +7,7 @@ stratégie a été validée.
 
 from __future__ import annotations
 
+import gzip
 import json
 import time
 import urllib.parse
@@ -53,8 +54,12 @@ class MarketData:
             url += "?" + urllib.parse.urlencode(params)
         for attempt in range(self._retries):
             try:
-                with urllib.request.urlopen(url, timeout=20) as r:
-                    return json.load(r)
+                req = urllib.request.Request(url, headers={"Accept-Encoding": "gzip"})
+                with urllib.request.urlopen(req, timeout=20) as r:
+                    body = r.read()
+                    if r.headers.get("Content-Encoding") == "gzip":
+                        body = gzip.decompress(body)
+                    return json.loads(body)
             except OSError:
                 if attempt == self._retries - 1:
                     raise
