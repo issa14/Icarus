@@ -35,6 +35,9 @@ object ServerUrl {
         "${uri.scheme}://$host" + if (uri.port > 0) ":${uri.port}" else ""
     }
 
+    /** Le bot tourne sur ce téléphone : joignable même sans réseau. */
+    fun isLocal(url: String) = runCatching { URI(url).host }.getOrNull() in setOf("127.0.0.1", "localhost")
+
     private fun isPrivate(host: String): Boolean {
         if (host == "localhost" || host.endsWith(".ts.net")) return true
         val b = host.split(".").map { it.toIntOrNull() ?: return false }
@@ -45,6 +48,8 @@ object ServerUrl {
             (b[0] == 100 && b[1] in 64..127)
     }
 }
+
+data class Snapshot(val live: Live, val at: Long)
 
 /** Réglages locaux ; le jeton est chiffré par une clé qui ne quitte pas le Keystore. */
 class Settings(context: Context) {
@@ -59,12 +64,13 @@ class Settings(context: Context) {
             return Server(url, token)
         }
         set(value) = prefs.edit {
-            if (value == null) {
-                clear()
-            } else {
+            // Ce qui décrit l'ancien serveur ne vaut rien pour le nouveau ; les
+            // préférences d'alerte et de verrouillage, si.
+            listOf("url", "token", "last_event", "failures", "limit_warned", "snapshot", "snapshot_at")
+                .forEach(::remove)
+            if (value != null) {
                 putString("url", value.url)
                 putString("token", encrypt(value.token))
-                remove("last_event")
             }
         }
 
@@ -76,6 +82,43 @@ class Settings(context: Context) {
     var failures: Int
         get() = prefs.getInt("failures", 0)
         set(value) = prefs.edit { putInt("failures", value) }
+
+    /** Déjà prévenu qu'une limite de perte approche ; réarmé quand elle s'éloigne. */
+    var limitWarned: Boolean
+        get() = prefs.getBoolean("limit_warned", false)
+        set(value) = prefs.edit { putBoolean("limit_warned", value) }
+
+    var alerts: AlertPrefs
+        get() = AlertPrefs(
+            serious = prefs.getBoolean("alert_serious", true),
+            unreachable = prefs.getBoolean("alert_unreachable", true),
+            limits = prefs.getBoolean("alert_limits", true),
+            rebalance = prefs.getBoolean("alert_rebalance", false),
+        )
+        set(value) = prefs.edit {
+            putBoolean("alert_serious", value.serious)
+            putBoolean("alert_unreachable", value.unreachable)
+            putBoolean("alert_limits", value.limits)
+            putBoolean("alert_rebalance", value.rebalance)
+        }
+
+    /** Demande le code ou l'empreinte à l'ouverture. */
+    var lock: Boolean
+        get() = prefs.getBoolean("lock", false)
+        set(value) = prefs.edit { putBoolean("lock", value) }
+
+    /** Derniers chiffres reçus, pour l'ouverture hors ligne et le widget. */
+    val snapshot: Snapshot?
+        get() {
+            val text = prefs.getString("snapshot", null) ?: return null
+            val live = runCatching { Api.json.decodeFromString<Live>(text) }.getOrNull() ?: return null
+            return Snapshot(live, prefs.getLong("snapshot_at", 0))
+        }
+
+    fun saveSnapshot(live: Live) = prefs.edit {
+        putString("snapshot", Api.json.encodeToString(Live.serializer(), live))
+        putLong("snapshot_at", System.currentTimeMillis() / 1000)
+    }
 
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }

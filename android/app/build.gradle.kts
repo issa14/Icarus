@@ -12,10 +12,12 @@ android {
         applicationId = "com.icarus.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "4.0"
+        versionCode = 2
+        versionName = "4.1"
     }
     buildTypes {
+        // S'installe à côté de l'app en service, sans toucher à son serveur ni à son jeton.
+        debug { applicationIdSuffix = ".debug" }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -29,7 +31,10 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    buildFeatures { compose = true }
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
 }
 
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }

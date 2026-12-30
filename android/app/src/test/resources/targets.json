@@ -1,0 +1,1 @@
+[{"symbol": "AAAUSDT", "target_weight": 1.0014768980814857, "weight": 1.002803869607002, "target_notional": 1000.0748861607674, "min_notional": 5.0, "below_minimum": false}, {"symbol": "BBBUSDT", "target_weight": -0.9985231019185141, "weight": -0.9999198321150228, "target_notional": 997.1252251480323, "min_notional": 5.0, "below_minimum": false}]

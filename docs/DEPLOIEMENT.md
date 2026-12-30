@@ -51,6 +51,33 @@ adb install app/build/outputs/apk/release/app-release.apk
 
 L'APK est aussi attaché à chaque exécution de la CI. Les alertes de l'app passent toutes les
 15 minutes (minimum imposé par Android) ; pour l'immédiat, activer Telegram.
+Dans *Réglages*, lever l'optimisation de batterie, sinon Android retarde ces relevés.
+
+| Dans l'app | Contenu |
+|---|---|
+| Bot | Équité, prochain rebalancement, limites de perte, positions (toucher pour le stop et les ordres), paires sous le minimum d'ordre |
+| Performance | Rendement, résultat par jour et par paire, frais, pire recul, disponibilité sur 48 h |
+| Journal | Événements et ordres, filtre des alertes, export CSV |
+| Réglages | Choix des notifications, verrouillage par code ou empreinte, réglages de la stratégie (lecture seule), aide |
+| Widget | État et équité sur l'écran d'accueil, au rythme des relevés |
+
+L'app 4.1 fonctionne avec un serveur 4.0, sans l'onglet Performance ni le prochain rebalancement.
+Pour essayer une version sans toucher à l'app en service : `./gradlew assembleDebug`, qui
+s'installe à côté (`com.icarus.app.debug`).
+
+### Capital et minimums d'ordre
+
+Mesuré le 2026-12-30, sur les cibles du jour (ce nombre varie avec la volatilité) :
+
+| Capital | Paires ouvertes sur 20 | Part de l'exposition visée |
+|---|---|---|
+| 500 $ | 5 | 58 % |
+| 1 000 $ | 9 | 76 % |
+| 2 000 $ | 11 | 88 % |
+| 5 000 $ | 15 | 96 % |
+
+À 500 $, le bot suit donc une version concentrée de la stratégie, pas celle que la recherche a
+mesurée : ses résultats ne la valident ni ne l'invalident.
 
 ## 5. Exploitation
 

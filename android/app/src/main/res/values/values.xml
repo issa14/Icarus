@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Icarus</string>
-    <color name="fond">#11151C</color>
+    <string name="widget_description">Équité et état du bot</string>
+    <color name="fond">#0D1117</color>
     <style name="Theme.Icarus" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/fond</item>
     </style>

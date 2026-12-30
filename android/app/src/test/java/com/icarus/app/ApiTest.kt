@@ -47,6 +47,35 @@ class ApiTest {
         assertEquals(1, web.requestCount)
     }
 
+    @Test fun unServeurAncienNeRepetePasLaMemePage() = runBlocking {
+        reply(200, """[{"id":9,"ts":0,"level":"info","message":"a"},{"id":8,"ts":0,"level":"info","message":"b"}]""")
+        assertEquals(emptyList<Event>(), api.events(beforeId = 8))
+        assertEquals("/api/v1/events?limit=100&after_id=0&before_id=8", web.takeRequest().path)
+    }
+
+    @Test fun routeInconnueReconnaissable() = runBlocking {
+        reply(404, """{"detail":"Not Found"}""")
+        try {
+            api.stats()
+            fail("Une erreur était attendue")
+        } catch (e: ApiException) {
+            assertEquals(404, e.code)
+        }
+    }
+
+    /** Réponses réelles du serveur Python 4.1. */
+    @Test fun litLesRoutesDeLa41() = runBlocking {
+        fun real(name: String) = reply(200, javaClass.getResource("/$name.json")!!.readText())
+        real("stats")
+        assertTrue(api.stats().daily.isNotEmpty())
+        real("targets")
+        assertTrue(api.targets().isNotEmpty())
+        real("settings")
+        assertEquals(2, api.settings().symbols.size)
+        real("positions")
+        assertTrue(api.positions().all { it.stop != null })
+    }
+
     private fun expect(code: Int?, body: String, message: String) = runBlocking {
         if (code != null) reply(code, body)
         try {

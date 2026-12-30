@@ -1,0 +1,1 @@
+{"version": "4.1", "mode": "papier", "strategy": "trois_primes", "symbols": ["AAAUSDT", "BBBUSDT"], "bar": "4h", "rebalance_hours": 24, "target_vol_pct": 15.0, "max_gross": 2.0, "leverage": 5, "band_pct": 25.0, "max_daily_loss_pct": 5.0, "max_drawdown_pct": 15.0, "disaster_stop_pct": 25.0}
