@@ -15,6 +15,9 @@ import javax.crypto.spec.GCMParameterSpec
 data class Server(val url: String, val token: String)
 
 object ServerUrl {
+    /** Bot hébergé sur ce téléphone, au port par défaut. */
+    const val LOCAL = "http://127.0.0.1:8080"
+
     /**
      * Normalise l'adresse, ou explique pourquoi elle est refusée.
      *
@@ -70,9 +73,14 @@ class Settings(context: Context) {
                 .forEach(::remove)
             if (value != null) {
                 putString("url", value.url)
+                putString("last_url", value.url)
                 putString("token", encrypt(value.token))
             }
         }
+
+    /** Adresse à proposer à la reconnexion : elle survit à l'oubli du serveur, pas le jeton. */
+    val lastUrl: String
+        get() = prefs.getString("last_url", null) ?: prefs.getString("url", null) ?: ServerUrl.LOCAL
 
     /** Dernier événement déjà notifié ; -1 tant qu'on n'a jamais regardé. */
     var lastEventId: Long

@@ -176,7 +176,7 @@ class MainActivity : ComponentActivity() {
                 ) { insets ->
                     Box(Modifier.fillMaxSize().padding(insets)) {
                         if (server == null) {
-                            ConnectScreen(state.connecting, model::connect)
+                            ConnectScreen(state.suggestedUrl, state.connecting, model::connect)
                         } else {
                             AnimatedContent(
                                 targetState = tab,

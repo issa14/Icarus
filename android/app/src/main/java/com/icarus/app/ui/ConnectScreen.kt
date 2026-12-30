@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -30,19 +31,25 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.icarus.app.R
+import com.icarus.app.ServerUrl
 
-private const val LOCAL_SERVER = "http://127.0.0.1:8080"
+/** N'affiche que le jeton, prêt à copier.  Chemins de l'installation Termux + Debian. */
+private const val TOKEN_COMMAND =
+    "proot-distro login debian -- sed -n 's/^ICARUS_API_TOKEN=//p' /root/icarus/.env"
 
 @Composable
-fun ConnectScreen(connecting: Boolean, connect: (String, String) -> Unit) {
-    var url by rememberSaveable { mutableStateOf("") }
+fun ConnectScreen(suggestedUrl: String, connecting: Boolean, connect: (String, String) -> Unit) {
+    var url by rememberSaveable { mutableStateOf(suggestedUrl) }
     var token by remember { mutableStateOf("") } // jamais écrit dans l'état sauvegardé
     var showToken by remember { mutableStateOf(false) }
     val fieldColors = OutlinedTextFieldDefaults.colors(
@@ -99,8 +106,11 @@ fun ConnectScreen(connecting: Boolean, connect: (String, String) -> Unit) {
                 placeholder = { Text("https://bot.exemple.com", color = Muted.copy(alpha = 0.6f)) },
                 keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri),
             )
-            TextButton(onClick = { url = LOCAL_SERVER }) {
-                Text("Le bot tourne sur ce téléphone", color = Sun)
+            val local = ServerUrl.isLocal(url.trim())
+            if (!local) {
+                TextButton(onClick = { url = ServerUrl.LOCAL }) {
+                    Text("Le bot tourne sur ce téléphone", color = Sun)
+                }
             }
             OutlinedTextField(
                 value = token,
@@ -119,6 +129,7 @@ fun ConnectScreen(connecting: Boolean, connect: (String, String) -> Unit) {
                 },
                 keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
             )
+            if (local) TokenHelp()
             Spacer(Modifier.height(4.dp))
             Button(
                 onClick = { connect(url, token) },
@@ -149,6 +160,33 @@ fun ConnectScreen(connecting: Boolean, connect: (String, String) -> Unit) {
                 }
             }
         }
+    }
+}
+
+/** Où trouver le jeton quand le bot tourne dans Termux, sur ce même téléphone. */
+@Composable
+private fun TokenHelp() {
+    val clipboard = LocalClipboardManager.current
+    var copied by remember { mutableStateOf(false) }
+    Column(
+        Modifier.fillMaxWidth().icarusCard(background = Ink, shape = ButtonShape).padding(12.dp),
+        Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            "Pour retrouver le jeton, collez cette commande dans Termux, puis copiez la ligne affichée :",
+            color = Muted,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        SelectionContainer {
+            Text(TOKEN_COMMAND, color = Fg, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+        }
+        TextButton(
+            onClick = {
+                clipboard.setText(AnnotatedString(TOKEN_COMMAND))
+                copied = true
+            },
+            modifier = Modifier.align(Alignment.End),
+        ) { Text(if (copied) "Commande copiée" else "Copier la commande", color = Sun) }
     }
 }
 

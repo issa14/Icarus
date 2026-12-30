@@ -21,6 +21,8 @@ import kotlinx.coroutines.withContext
 
 data class UiState(
     val server: Server? = null,
+    /** Adresse proposée sur l'écran de connexion. */
+    val suggestedUrl: String = ServerUrl.LOCAL,
     val live: Live? = null,
     /** Vrai seulement quand [live] arrive en temps réel ; sinon ce sont d'anciens chiffres. */
     val online: Boolean = false,
@@ -64,7 +66,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var hiddenAt: Long? = null
 
     private fun fresh(server: Server?) =
-        UiState(server = server, alerts = settings.alerts, lock = settings.lock)
+        UiState(server = server, suggestedUrl = settings.lastUrl, alerts = settings.alerts, lock = settings.lock)
 
     /** N'écrit que si l'on parle toujours du même serveur. */
     private fun updateFor(server: Server, change: (UiState) -> UiState) =
@@ -270,9 +272,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun disconnect() {
+        // Lue avant l'oubli : une app mise à jour n'a pas encore « last_url ».
+        val url = settings.lastUrl
         settings.server = null
         savedAt = 0
-        _state.value = fresh(null)
+        _state.value = fresh(null).copy(suggestedUrl = url)
         StatusWidget.refresh(getApplication())
     }
 
