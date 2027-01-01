@@ -11,6 +11,8 @@ portfolio:
                                   # binance = démo ou réel selon exchange.sandbox
   paper_balance: 1000             # sous ~500 $, les minimums d'ordre de Binance
                                   # empêchent de suivre la stratégie
+  # capital: 500                  # broker: binance seulement. Le bot raisonne sur ce montant,
+                                  # quel que soit le solde ; positions étrangères exclues
 
   # Réglages gelés avant lecture de la réserve (docs/STRATEGIE.md §8).
   # Les changer, c'est trader autre chose que ce qui a été mesuré.

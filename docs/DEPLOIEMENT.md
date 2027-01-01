@@ -14,8 +14,24 @@ python main.py
 
 1. Créer une clé sur <https://demo.binance.com> (API Management).
 2. Dans `config.yaml` : `portfolio.broker: binance`, `exchange.sandbox: true`, et la clé.
-3. Compte en mode **One-way**, sans autre bot : le PnL de positions étrangères compterait
-   dans l'équité et pourrait déclencher les limites de perte.
+3. Compte en mode **One-way**, de préférence sans autre bot : sans `portfolio.capital`, le PnL de
+   positions étrangères compte dans l'équité et peut déclencher les limites de perte.
+
+### Allouer un capital (`portfolio.capital`)
+
+`capital: 500` fait raisonner le bot sur 500 $, quel que soit le solde : taille des positions,
+limites de perte, courbe et bilan. Son équité vaut 500 $ + le réalisé de **ses** paires, frais
+déduits (lu dans leurs exécutions) + leur funding + leur PnL latent. Positions étrangères, dépôts
+et retraits en sont exclus.
+
+- Au premier démarrage, le bot refuse de partir si une de ses paires a déjà une position : il la
+  prendrait pour la sienne. Il ne touche jamais aux autres paires.
+- Chaque montant a sa base (`icarus_demo_500.db`). Pour en changer : *Tout fermer*, puis modifier.
+- À chaque relevé, la somme des exécutions doit égaler la position ouverte. Sinon l'itération
+  échoue, est signalée et reprise : aucune décision n'est prise sur une équité douteuse.
+- Le funding peut manquer quelques minutes : Binance publie son registre en retard.
+- La marge reste commune : une forte perte étrangère peut liquider aussi les positions du bot. En
+  argent réel, un compte dédié reste préférable.
 
 ## 3. Serveur
 
@@ -86,7 +102,7 @@ mesurée : ses résultats ne la valident ni ne l'invalident.
 | « Arrêt de sécurité » | Tout est fermé. Comprendre la cause, puis *Reprendre* dans l'app. |
 | Redémarrage du serveur | Rien : l'état est dans le volume `data`, les positions relues chez Binance. |
 | Serveur mort | Chaque position garde un stop chez Binance, à 25 % de son entrée. |
-| Retrait de fonds | Au-delà de 5 %, il ressemble à une perte et déclenche l'arrêt de sécurité, même en pause. *Tout fermer*, retirer, puis *Reprendre*. |
+| Retrait de fonds | Sans `portfolio.capital` : au-delà de 5 %, il ressemble à une perte et déclenche l'arrêt de sécurité, même en pause. *Tout fermer*, retirer, puis *Reprendre*. |
 | Mise à jour | `git pull && docker compose up -d --build` |
 
 ## 6. Argent réel

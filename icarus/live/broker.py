@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from typing import Mapping, Sequence
 
 from icarus.config.models import ExchangeConfig
+from icarus.live.capital import CapitalLedger
 from icarus.live.market import MarketRules, Tick
 from icarus.live.store import Store
 
@@ -23,6 +24,14 @@ logger = logging.getLogger(__name__)
 
 FEE_TAKER = 0.0004
 PAPER_SLIPPAGE = 0.0003
+
+TRADE_WAITS = (0.3, 0.7, 1, 2, 4)
+"""Secondes entre deux relectures, le temps que Binance publie une exécution."""
+
+FUNDING_EVERY = 60
+SWEEP_EVERY = 3600
+"""Relecture de toutes les paires : un aller-retour entre deux relevés laisse la position
+inchangée, donc invisible au contrôle des quantités."""
 
 
 @dataclass(frozen=True)
@@ -68,6 +77,8 @@ class Broker(ABC):
     """Contrat minimal du moteur de portefeuille.  Méthodes synchrones."""
 
     name: str
+    capital: float | None = None
+    """Part du compte allouée au bot ; nul : tout le compte."""
 
     @abstractmethod
     def prepare(self, symbols: Sequence[str], rules: Mapping[str, MarketRules]) -> list[str]:
@@ -166,8 +177,12 @@ class PaperBroker(Broker):
 class BinanceBroker(Broker):
     """Binance USDS-M via CCXT.  ``sandbox: true`` → demo trading."""
 
-    def __init__(self, cfg: ExchangeConfig, leverage: int):
+    def __init__(self, cfg: ExchangeConfig, leverage: int, ledger: CapitalLedger | None = None):
         import ccxt
+
+        self._ledger = ledger
+        self.capital = ledger.capital if ledger else None
+        self._funding_at = self._sweep_at = 0.0
 
         self.name = "démo" if cfg.sandbox else "réel"
         self._leverage = leverage
@@ -193,6 +208,16 @@ class BinanceBroker(Broker):
         self._x.load_markets()
         if self._x.fetch_position_mode(None, {"subType": "linear"})["hedged"]:
             raise ValueError("Compte en mode hedge : passez-le en « One-way » dans Binance")
+        positions = [p for p in self._x.fetch_positions() if float(p["contracts"] or 0)]
+        if self._ledger and not self._ledger.opened:
+            # Avant tout réglage de marge ou de levier : ces positions ne sont pas à nous.
+            taken = [p["info"]["symbol"] for p in positions if p["info"]["symbol"] in self._symbols]
+            if taken:
+                raise ValueError(
+                    f"Capital alloué : position déjà ouverte sur {', '.join(sorted(taken))}. Le bot la "
+                    "prendrait pour la sienne et la modifierait. Fermez-la ou retirez la paire.")
+            now_ms = int(self._x.fetch_time())
+            self._ledger.open(self._snapshot()[0], now_ms)
         for s in symbols:
             u = self._unified(s)
             try:
@@ -202,8 +227,11 @@ class BinanceBroker(Broker):
                 if "-4046" not in str(e):
                     logger.warning("Mode de marge inchangé sur %s : %s", s, e)
             self._x.set_leverage(self._leverage, u)
-        foreign = [p["info"]["symbol"] for p in self._x.fetch_positions()
-                   if float(p["contracts"] or 0) and p["info"]["symbol"] not in self._symbols]
+        foreign = [p["info"]["symbol"] for p in positions if p["info"]["symbol"] not in self._symbols]
+        if foreign and self._ledger:
+            return [f"Compte partagé : {len(foreign)} position(s) étrangère(s) au bot, exclue(s) de "
+                    "ses calculs. La marge reste commune : une forte perte de leur côté peut "
+                    "liquider aussi les positions du bot."]
         if foreign:
             return [f"Compte partagé : {len(foreign)} position(s) étrangère(s) au bot "
                     f"({', '.join(foreign[:5])}…). Leur PnL compte dans l'équité et dans "
@@ -211,8 +239,10 @@ class BinanceBroker(Broker):
         return []
 
     def account(self, ticks) -> Account:
-        bal = self._x.fetch_balance()
-        equity = float(bal["info"]["totalMarginBalance"])
+        if self._ledger:
+            equity = self._virtual_equity()
+        else:
+            equity = float(self._x.fetch_balance()["info"]["totalMarginBalance"])
         pos = {}
         for p in self._x.fetch_positions([self._unified(s) for s in self._symbols]):
             qty = float(p["contracts"] or 0) * float(p.get("contractSize") or 1)
@@ -223,6 +253,39 @@ class BinanceBroker(Broker):
                 qty = -qty
             pos[s] = Position(s, qty, float(p["entryPrice"]), ticks[s].mark)
         return Account(equity, pos)
+
+    def _snapshot(self) -> tuple[float, dict[str, float], float]:
+        """Solde USDT, quantités et latent des paires du bot, tirés d'une **même** réponse :
+        lus à deux instants, une clôture entre les deux passerait pour une perte."""
+        info = self._x.fetch_balance()["info"]
+        mine = [p for p in info["positions"] if p["symbol"] in self._symbols]
+        return (sum(float(a["walletBalance"]) for a in info["assets"] if a["asset"] == "USDT"),
+                {p["symbol"]: float(p["positionAmt"]) for p in mine},
+                sum(float(p["unrealizedProfit"]) for p in mine))
+
+    def _virtual_equity(self) -> float:
+        now = time.time()
+        if now - self._funding_at >= FUNDING_EVERY:
+            self._ledger.add_funding(self._x.fapiPrivateGetIncome)
+            self._funding_at = now
+        if now - self._sweep_at >= SWEEP_EVERY:
+            for s in self._symbols:
+                self._ledger.add_trades(s, int(now * 1000), self._x.fapiPrivateGetUserTrades)
+            self._sweep_at = now
+        for wait in (*TRADE_WAITS, None):
+            _, quantities, unrealized = self._snapshot()
+            missing = self._ledger.mismatched(quantities)
+            if not missing:
+                return self._ledger.equity(unrealized)
+            for s in missing:
+                self._ledger.add_trades(s, int(time.time() * 1000), self._x.fapiPrivateGetUserTrades)
+            if not self._ledger.mismatched(quantities):
+                return self._ledger.equity(unrealized)
+            if wait is not None:
+                time.sleep(wait)
+        # Mieux vaut une itération en échec, signalée et reprise, qu'une équité fausse
+        # qui déclencherait ou masquerait un arrêt de sécurité.
+        raise RuntimeError(f"Exécutions non publiées par Binance : {', '.join(missing)}")
 
     def market_order(self, symbol, qty, reduce_only, ticks) -> Fill:
         u = self._unified(symbol)

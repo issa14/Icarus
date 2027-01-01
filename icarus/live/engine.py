@@ -465,6 +465,7 @@ class LiveEngine:
         c = self._cfg
         return {
             "version": VERSION, "mode": self._broker.name, "strategy": c.strategy,
+            "capital": self._broker.capital,
             "symbols": list(c.symbols), "bar": c.bar, "rebalance_hours": c.rebalance_hours,
             "target_vol_pct": c.target_vol * 100, "max_gross": c.max_gross, "leverage": c.leverage,
             "band_pct": c.band * 100, "max_daily_loss_pct": c.max_daily_loss * 100,

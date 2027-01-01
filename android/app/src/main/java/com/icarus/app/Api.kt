@@ -114,6 +114,8 @@ data class Stats(
 @Serializable
 data class BotSettings(
     val version: String = "",
+    /** Part du compte allouée au bot ; nul : tout le compte. */
+    val capital: Double? = null,
     val symbols: List<String> = emptyList(),
     val bar: String = "",
     @SerialName("rebalance_hours") val rebalanceHours: Int = 24,

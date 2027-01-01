@@ -184,6 +184,7 @@ private fun StrategyCard(state: UiState) {
         "Stratégie",
         listOf(
             "Nom" to state.live?.status?.strategy.orEmpty().replace('_', ' '),
+            "Capital alloué" to (b.capital?.let(Fmt::usd) ?: "tout le compte"),
             "Paires suivies" to "${b.symbols.size}",
             "Rebalancement" to "toutes les ${b.rebalanceHours} h",
             "Bougies" to b.bar,
@@ -213,7 +214,7 @@ private val HELP = listOf(
         "Tout a été fermé et rien ne sera rouvert sans vous. Lisez la cause dans le journal avant de reprendre : " +
         "les limites repartiront alors de l'équité du moment.",
     "Et si je retire de l'argent ?" to
-        "Le bot prend un retrait pour une perte. Au-delà de 5 %, il se coupe. " +
+        "Sans capital alloué, le bot prend un retrait pour une perte : au-delà de 5 %, il se coupe. " +
         "Faites Tout fermer, retirez, puis Reprendre.",
     "Le bot est injoignable, que se passe-t-il ?" to
         "Sur un compte démo ou réel, chaque position garde un stop chez Binance. Les arrêts sur perte du jour et " +

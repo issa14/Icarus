@@ -260,6 +260,11 @@ class PortfolioConfig(BaseModel):
         default=1000.0, gt=0,
         description="Sous ~500 $, les minimums d'ordre de Binance empêchent de suivre la stratégie",
     )
+    capital: float | None = Field(
+        default=None, gt=0,
+        description="broker: binance seulement. Le bot raisonne sur ce montant, quel que soit le "
+                    "solde du compte ; les positions étrangères sont exclues de ses calculs",
+    )
     leverage: int = Field(default=5, ge=1, le=20,
                           description="Levier de marge côté exchange ; l'exposition est bornée par max_gross")
 
@@ -280,6 +285,12 @@ class PortfolioConfig(BaseModel):
         if v not in FAMILIES:
             raise ValueError(f"stratégie inconnue : {v} (choix : {', '.join(FAMILIES)})")
         return v
+
+    @model_validator(mode="after")
+    def _capital_needs_exchange(self) -> "PortfolioConfig":
+        if self.capital and self.broker == "paper":
+            raise ValueError("capital ne concerne que broker: binance ; en papier, réglez paper_balance")
+        return self
 
 
 class ApiConfig(BaseModel):

@@ -18,6 +18,7 @@ import sys
 from icarus.config.loader import generate_example_config, load_config
 from icarus.config.models import BaseConfig
 from icarus.live.broker import BinanceBroker, Broker, PaperBroker
+from icarus.live.capital import CapitalLedger
 from icarus.live.engine import LiveEngine
 from icarus.live.market import MarketData
 from icarus.live.store import Store
@@ -36,7 +37,19 @@ def build_broker(cfg: BaseConfig, store: Store) -> Broker:
     if not cfg.exchange.sandbox and os.environ.get(REAL_MONEY_ENV) != "yes":
         raise SystemExit(
             f"exchange.sandbox est à false : argent réel. Refusé sans {REAL_MONEY_ENV}=yes.")
-    return BinanceBroker(cfg.exchange, cfg.portfolio.leverage)
+    p = cfg.portfolio
+    ledger = CapitalLedger(store, p.capital, p.symbols) if p.capital else None
+    return BinanceBroker(cfg.exchange, p.leverage, ledger)
+
+
+def database_path(cfg: BaseConfig) -> str:
+    """Base distincte par mode et par capital alloué : l'historique papier ne doit jamais
+    se mélanger à celui d'un vrai compte, et un changement de capital passerait pour un
+    gain ou une perte (pic d'équité, limites, exécutions)."""
+    p = cfg.portfolio
+    mode = "paper" if p.broker == "paper" else ("demo" if cfg.exchange.sandbox else "real")
+    root, ext = os.path.splitext(p.db_path)
+    return f"{root}_{mode}{f'_{p.capital:g}' if p.capital else ''}{ext}"
 
 
 def register_commands(bot: TelegramBot, engine: LiveEngine) -> None:
@@ -65,11 +78,7 @@ def register_commands(bot: TelegramBot, engine: LiveEngine) -> None:
 
 
 async def run(cfg: BaseConfig, with_api: bool) -> None:
-    # Base distincte par mode : l'historique papier ne doit jamais se mélanger à
-    # celui d'un vrai compte (pic d'équité, limites de perte, exécutions).
-    mode = "paper" if cfg.portfolio.broker == "paper" else ("demo" if cfg.exchange.sandbox else "real")
-    root, ext = os.path.splitext(cfg.portfolio.db_path)
-    store = Store(f"{root}_{mode}{ext}")
+    store = Store(database_path(cfg))
 
     bot = TelegramBot(cfg.telegram)
     engine = LiveEngine(cfg.portfolio, build_broker(cfg, store), MarketData(), store,
